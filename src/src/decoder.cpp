@@ -60,8 +60,8 @@ private:
     bool i_frame_only_ = false;
 
     void InitFFmpegDecoder() {
-        hw_type_ = AV_HWDEVICE_TYPE_CUDA;
-        const char* decoder_name = "h264_cuvid";
+        hw_type_ = AV_HWDEVICE_TYPE_NONE;
+        const char* decoder_name = "h264";
 
         codec_ = avcodec_find_decoder_by_name(decoder_name);
         if (!codec_) {
@@ -96,6 +96,8 @@ private:
         }
 
         codec_ctx_ = avcodec_alloc_context3(codec_);
+        codec_ctx_->thread_count = 6; // 分配 6 个 CPU 核心专门用来解码
+        codec_ctx_->thread_type = FF_THREAD_FRAME | FF_THREAD_SLICE;
         if (!codec_ctx_) {
             CleanupFFmpegDecoder();
             return;
@@ -192,7 +194,7 @@ private:
                 sws_ctx_ = sws_getContext(
                     frame_to_display->width, frame_to_display->height, (AVPixelFormat)frame_to_display->format,
                     frame_to_display->width, frame_to_display->height, AV_PIX_FMT_BGR24,
-                    SWS_POINT, nullptr, nullptr, nullptr);
+                    SWS_BILINEAR, nullptr, nullptr, nullptr);
                 
                 if (!sws_ctx_) {
                     av_frame_unref(hw_frame_);
