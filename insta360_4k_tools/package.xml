@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>insta360_4k_tools</name>
+  <version>0.1.0</version>
+  <description>Offline tools for converting Insta360 4K H.264 compressed ROS bags to MP4 videos.</description>
+  <maintainer email="nvidia@example.com">nvidia</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>rosbag2_py</exec_depend>
+  <exec_depend>rosidl_runtime_py</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

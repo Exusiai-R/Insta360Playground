@@ -59,6 +59,8 @@ sudo chmod 777 /dev/insta
 ## Usage
 The camera provides images natively in H264 compressed image format. We have a decoder node that 
 
+For parameterized launch commands and runtime tuning, see [docs/run_with_parameters.md](docs/run_with_parameters.md).
+
 ### Camera Bringup
 The camera can be brought up with the following launch file
 ```

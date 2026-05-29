@@ -43,6 +43,9 @@
 *.cache
 __pycache__
 
+# local SDK archives/extracted vendor drops
+/src/newsdk/
+
 # vscode files
 /.vscode
 /.VSCodeCounter

@@ -4,9 +4,36 @@
     <arg name="imu_filter" default="true"/>
     <arg name="equirectangular_config" default="$(find-pkg-share insta360_ros_driver)/config/equirectangular.yaml"/>
     <arg name="imu_config" default="$(find-pkg-share insta360_ros_driver)/config/imu_filter.yaml"/>
+    <arg name="stream_mode" default="camera_sdk_live"/>
+    <arg name="video_resolution" default="RES_3840_1920P30"/>
+    <arg name="video_bitrate_mbps" default="20.0"/>
+    <arg name="sdk_live_capture_bitrate_mbps" default="0.0"/>
+    <arg name="lrv_video_resolution" default="RES_1440_720P30"/>
+    <arg name="lrv_video_bitrate_mbps" default="1.0"/>
+    <arg name="using_lrv" default="false"/>
+    <arg name="enable_audio" default="false"/>
+    <arg name="enable_gyro" default="true"/>
+    <arg name="video_stream_index" default="0"/>
+    <arg name="decoder_name" default="h264"/>
+    <arg name="decoder_threads" default="1"/>
+    <arg name="decoder_output_width" default="1920"/>
+    <arg name="decoder_output_height" default="960"/>
+    <arg name="decoder_compressed_queue_size" default="300"/>
+    <arg name="decoder_max_queue_size" default="10"/>
 
     <!-- Publishes Compressed Images -->
-    <node pkg="insta360_ros_driver" exec="insta360_ros_driver" name="insta360_ros_driver" output="log"/>
+    <node pkg="insta360_ros_driver" exec="insta360_ros_driver" name="insta360_ros_driver" output="log">
+        <param name="stream_mode" value="$(var stream_mode)"/>
+        <param name="video_resolution" value="$(var video_resolution)"/>
+        <param name="video_bitrate_mbps" value="$(var video_bitrate_mbps)"/>
+        <param name="sdk_live_capture_bitrate_mbps" value="$(var sdk_live_capture_bitrate_mbps)"/>
+        <param name="lrv_video_resolution" value="$(var lrv_video_resolution)"/>
+        <param name="lrv_video_bitrate_mbps" value="$(var lrv_video_bitrate_mbps)"/>
+        <param name="using_lrv" value="$(var using_lrv)"/>
+        <param name="enable_audio" value="$(var enable_audio)"/>
+        <param name="enable_gyro" value="$(var enable_gyro)"/>
+        <param name="video_stream_index" value="$(var video_stream_index)"/>
+    </node>
 
     <!-- Decodes Compressed Images -->
     <node pkg="insta360_ros_driver" exec="decoder" name="image_decoder" output="log">
@@ -16,6 +43,12 @@
         <param name="skip_frame" value="0"/>
         <!-- If you want to minimize the CPU load the most, you can decode only the i-frames. But the expected FPS is about 1-2 FPS -->
         <param name="i_frame_only" value="false"/> 
+        <param name="decoder_name" value="$(var decoder_name)"/>
+        <param name="decoder_threads" value="$(var decoder_threads)"/>
+        <param name="output_width" value="$(var decoder_output_width)"/>
+        <param name="output_height" value="$(var decoder_output_height)"/>
+        <param name="compressed_queue_size" value="$(var decoder_compressed_queue_size)"/>
+        <param name="max_queue_size" value="$(var decoder_max_queue_size)"/>
     </node>
 
     <!-- Creates Equirectangular Images -->

@@ -5,6 +5,7 @@
 #include <mutex>
 #include <condition_variable>
 #include <atomic>
+#include <vector>
 
 #include <opencv2/opencv.hpp>
 
@@ -23,6 +24,8 @@ extern "C" {
 }
 
 static enum AVPixelFormat get_hw_format(AVCodecContext *ctx, const enum AVPixelFormat *pix_fmts) {
+    (void)ctx;
+
     const enum AVPixelFormat *p;
     for (p = pix_fmts; *p != AV_PIX_FMT_NONE; p++) {
         if (*p == AV_PIX_FMT_CUDA) {
@@ -34,6 +37,16 @@ static enum AVPixelFormat get_hw_format(AVCodecContext *ctx, const enum AVPixelF
 
 class H264DecoderNode : public rclcpp::Node {
 private:
+    struct CompressedPacket {
+        std_msgs::msg::Header header;
+        std::vector<uint8_t> data;
+    };
+
+    int current_stream_width_ = 0;
+    int current_stream_height_ = 0;
+    int current_output_width_ = 0;
+    int current_output_height_ = 0;
+
     AVCodec* codec_ = nullptr;
     AVCodecContext* codec_ctx_ = nullptr;
     AVCodecParserContext* parser_ctx_ = nullptr;
@@ -44,28 +57,43 @@ private:
     cv::Mat bgr_frame_; 
     AVBufferRef *hw_device_ctx_ = nullptr;
     enum AVHWDeviceType hw_type_ = AV_HWDEVICE_TYPE_NONE;
+    int sws_src_width_ = 0;
+    int sws_src_height_ = 0;
+    AVPixelFormat sws_src_format_ = AV_PIX_FMT_NONE;
+    int sws_dst_width_ = 0;
+    int sws_dst_height_ = 0;
 
     rclcpp::Subscription<sensor_msgs::msg::CompressedImage>::SharedPtr subscription_;
     rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr publisher_;
 
+    std::thread decoder_thread_;
     std::thread publisher_thread_;
+    std::queue<CompressedPacket> compressed_packet_queue_;
     std::queue<cv::Mat> frame_publish_queue_;
+    std::mutex compressed_queue_mutex_;
     std::mutex queue_mutex_;
+    std::condition_variable compressed_queue_cv_;
     std::condition_variable queue_cv_;
+    std::atomic<bool> stop_decoder_thread_{false};
     std::atomic<bool> stop_publisher_thread_{false};
     size_t max_queue_size_ = 10;
+    size_t max_compressed_queue_size_ = 300;
+    size_t dropped_compressed_packets_ = 0;
     
+    std::string decoder_name_ = "h264";
+    int decoder_threads_ = 1;
     int skip_frame_ = 0;
     int frame_counter_ = 0;
     bool i_frame_only_ = false;
+    int output_width_ = 1920;
+    int output_height_ = 960;
 
     void InitFFmpegDecoder() {
         hw_type_ = AV_HWDEVICE_TYPE_NONE;
-        const char* decoder_name = "h264";
 
-        codec_ = avcodec_find_decoder_by_name(decoder_name);
+        codec_ = avcodec_find_decoder_by_name(decoder_name_.c_str());
         if (!codec_) {
-            RCLCPP_WARN(this->get_logger(), "Hardware decoder not available, falling back to software");
+            RCLCPP_WARN(this->get_logger(), "Named H.264 decoder '%s' not available, falling back to default decoder", decoder_name_.c_str());
             hw_type_ = AV_HWDEVICE_TYPE_NONE;
             codec_ = avcodec_find_decoder(AV_CODEC_ID_H264);
             if (!codec_) {
@@ -73,7 +101,7 @@ private:
                 return;
             }
         } else {
-            RCLCPP_INFO(this->get_logger(), "Using hardware H.264 decoder (NVDEC)");
+            RCLCPP_INFO(this->get_logger(), "Using H.264 decoder: %s", decoder_name_.c_str());
         }
 
         if (hw_type_ != AV_HWDEVICE_TYPE_NONE) {
@@ -96,12 +124,15 @@ private:
         }
 
         codec_ctx_ = avcodec_alloc_context3(codec_);
-        codec_ctx_->thread_count = 6; // 分配 6 个 CPU 核心专门用来解码
-        codec_ctx_->thread_type = FF_THREAD_FRAME | FF_THREAD_SLICE;
         if (!codec_ctx_) {
             CleanupFFmpegDecoder();
             return;
         }
+        if (decoder_threads_ > 0) {
+            codec_ctx_->thread_count = decoder_threads_;
+            codec_ctx_->thread_type = FF_THREAD_FRAME | FF_THREAD_SLICE;
+        }
+        codec_ctx_->flags2 |= AV_CODEC_FLAG2_FAST;
 
         if (hw_type_ != AV_HWDEVICE_TYPE_NONE && hw_device_ctx_) {
             codec_ctx_->hw_device_ctx = av_buffer_ref(hw_device_ctx_);
@@ -166,6 +197,30 @@ private:
         }
     }
 
+    void DecoderThreadLoop() {
+        while (!stop_decoder_thread_) {
+            CompressedPacket packet;
+            {
+                std::unique_lock<std::mutex> lock(compressed_queue_mutex_);
+                compressed_queue_cv_.wait(lock, [this] {
+                    return !compressed_packet_queue_.empty() || stop_decoder_thread_;
+                });
+
+                if (stop_decoder_thread_ && compressed_packet_queue_.empty()) {
+                    break;
+                }
+                if (compressed_packet_queue_.empty()) {
+                    continue;
+                }
+
+                packet = std::move(compressed_packet_queue_.front());
+                compressed_packet_queue_.pop();
+            }
+
+            DecodeCompressedPacket(packet);
+        }
+    }
+
     void DecodeAndDisplayPacket(AVPacket* packet) {
         int ret = avcodec_send_packet(codec_ctx_, packet);
         if (ret < 0) {
@@ -183,25 +238,82 @@ private:
             AVFrame* frame_to_display = hw_frame_;
 
             if (hw_frame_->format == AV_PIX_FMT_CUDA || hw_frame_->format == AV_PIX_FMT_VAAPI) {
+                if (!sw_frame_) {
+                    av_frame_unref(hw_frame_);
+                    continue;
+                }
                 if (av_hwframe_transfer_data(sw_frame_, hw_frame_, 0) < 0) {
                     av_frame_unref(hw_frame_);
                     continue;
                 }
                 frame_to_display = sw_frame_;
             }
+            if (frame_to_display->width != current_stream_width_ || 
+                frame_to_display->height != current_stream_height_) {
+                
+                current_stream_width_ = frame_to_display->width;
+                current_stream_height_ = frame_to_display->height;
+                
+                RCLCPP_INFO(this->get_logger(), 
+                            "[Decoder] Decoded stream resolution: %d x %d", 
+                            current_stream_width_, current_stream_height_);
+            }
 
-            if (!sws_ctx_ && frame_to_display->width > 0 && frame_to_display->height > 0) {
+            int dst_width = frame_to_display->width;
+            int dst_height = frame_to_display->height;
+            if (output_width_ > 0 && output_height_ > 0) {
+                dst_width = output_width_;
+                dst_height = output_height_;
+            } else if (output_width_ > 0) {
+                dst_width = output_width_;
+                dst_height = static_cast<int>(
+                    static_cast<double>(frame_to_display->height) *
+                    static_cast<double>(dst_width) /
+                    static_cast<double>(frame_to_display->width));
+            } else if (output_height_ > 0) {
+                dst_height = output_height_;
+                dst_width = static_cast<int>(
+                    static_cast<double>(frame_to_display->width) *
+                    static_cast<double>(dst_height) /
+                    static_cast<double>(frame_to_display->height));
+            }
+
+            const AVPixelFormat src_format = static_cast<AVPixelFormat>(frame_to_display->format);
+            const bool sws_needs_recreate =
+                !sws_ctx_ ||
+                sws_src_width_ != frame_to_display->width ||
+                sws_src_height_ != frame_to_display->height ||
+                sws_src_format_ != src_format ||
+                sws_dst_width_ != dst_width ||
+                sws_dst_height_ != dst_height;
+
+            if (sws_needs_recreate && frame_to_display->width > 0 && frame_to_display->height > 0 && dst_width > 0 && dst_height > 0) {
+                if (sws_ctx_) {
+                    sws_freeContext(sws_ctx_);
+                    sws_ctx_ = nullptr;
+                }
                 sws_ctx_ = sws_getContext(
-                    frame_to_display->width, frame_to_display->height, (AVPixelFormat)frame_to_display->format,
-                    frame_to_display->width, frame_to_display->height, AV_PIX_FMT_BGR24,
-                    SWS_BILINEAR, nullptr, nullptr, nullptr);
+                    frame_to_display->width, frame_to_display->height, src_format,
+                    dst_width, dst_height, AV_PIX_FMT_BGR24,
+                    SWS_FAST_BILINEAR, nullptr, nullptr, nullptr);
                 
                 if (!sws_ctx_) {
                     av_frame_unref(hw_frame_);
                     if (frame_to_display == sw_frame_) av_frame_unref(sw_frame_);
                     return; 
                 }
-                bgr_frame_.create(frame_to_display->height, frame_to_display->width, CV_8UC3);
+                sws_src_width_ = frame_to_display->width;
+                sws_src_height_ = frame_to_display->height;
+                sws_src_format_ = src_format;
+                sws_dst_width_ = dst_width;
+                sws_dst_height_ = dst_height;
+                bgr_frame_.create(dst_height, dst_width, CV_8UC3);
+
+                if (dst_width != current_output_width_ || dst_height != current_output_height_) {
+                    current_output_width_ = dst_width;
+                    current_output_height_ = dst_height;
+                    RCLCPP_INFO(this->get_logger(), "[Decoder] Publishing image resolution: %d x %d", dst_width, dst_height);
+                }
             }
 
             if (sws_ctx_ && !bgr_frame_.empty()) {
@@ -245,6 +357,11 @@ private:
             sws_freeContext(sws_ctx_);
             sws_ctx_ = nullptr;
         }
+        sws_src_width_ = 0;
+        sws_src_height_ = 0;
+        sws_src_format_ = AV_PIX_FMT_NONE;
+        sws_dst_width_ = 0;
+        sws_dst_height_ = 0;
         if (sw_frame_) {
             av_frame_free(&sw_frame_);
             sw_frame_ = nullptr;
@@ -273,17 +390,13 @@ private:
         codec_ = nullptr;
     }
 
-    void compressed_image_callback(const sensor_msgs::msg::CompressedImage::SharedPtr msg) {
-        if (msg->format != "h264") {
-            return;
-        }
-
+    void DecodeCompressedPacket(const CompressedPacket& packet) {
         if (!codec_ctx_ || !parser_ctx_ || !pkt_ || !hw_frame_) {
             return;
         }
 
-        const uint8_t* cur_data = msg->data.data();
-        size_t remaining_size = msg->data.size();
+        const uint8_t* cur_data = packet.data.data();
+        size_t remaining_size = packet.data.size();
 
         while (remaining_size > 0) {
             int bytes_parsed = av_parser_parse2(parser_ctx_, codec_ctx_,
@@ -311,35 +424,88 @@ private:
         }
     }
 
+    void compressed_image_callback(const sensor_msgs::msg::CompressedImage::SharedPtr msg) {
+        if (msg->format != "h264" || msg->data.empty()) {
+            return;
+        }
+
+        CompressedPacket packet;
+        packet.header = msg->header;
+        packet.data = msg->data;
+
+        {
+            std::lock_guard<std::mutex> lock(compressed_queue_mutex_);
+            if (compressed_packet_queue_.size() >= max_compressed_queue_size_) {
+                ++dropped_compressed_packets_;
+                if (dropped_compressed_packets_ == 1 || dropped_compressed_packets_ % 100 == 0) {
+                    RCLCPP_WARN(
+                        this->get_logger(),
+                        "Compressed packet queue full; dropped %zu H.264 packets. Reduce output resolution or use a faster decoder.",
+                        dropped_compressed_packets_);
+                }
+                return;
+            }
+            compressed_packet_queue_.push(std::move(packet));
+        }
+        compressed_queue_cv_.notify_one();
+    }
+
 public:
     H264DecoderNode() : Node("h264_decoder_node") {
         this->declare_parameter("compressed_topic", "/dual_fisheye/image/compressed");
         this->declare_parameter("uncompressed_topic", "/dual_fisheye/image");
         this->declare_parameter("skip_frame", 0);
         this->declare_parameter("i_frame_only", false);
+        this->declare_parameter("decoder_name", "h264");
+        this->declare_parameter("decoder_threads", 1);
+        this->declare_parameter("max_queue_size", 10);
+        this->declare_parameter("compressed_queue_size", 300);
+        this->declare_parameter("output_width", 1920);
+        this->declare_parameter("output_height", 960);
 
         std::string subscribe_topic = this->get_parameter("compressed_topic").as_string();
         std::string publish_topic = this->get_parameter("uncompressed_topic").as_string();
         skip_frame_ = this->get_parameter("skip_frame").as_int();
         i_frame_only_ = this->get_parameter("i_frame_only").as_bool();
+        decoder_name_ = this->get_parameter("decoder_name").as_string();
+        decoder_threads_ = this->get_parameter("decoder_threads").as_int();
+        const int max_queue_size = this->get_parameter("max_queue_size").as_int();
+        if (max_queue_size > 0) {
+            max_queue_size_ = static_cast<size_t>(max_queue_size);
+        }
+        const int compressed_queue_size = this->get_parameter("compressed_queue_size").as_int();
+        if (compressed_queue_size > 0) {
+            max_compressed_queue_size_ = static_cast<size_t>(compressed_queue_size);
+        }
+        output_width_ = this->get_parameter("output_width").as_int();
+        output_height_ = this->get_parameter("output_height").as_int();
 
         subscription_ = this->create_subscription<sensor_msgs::msg::CompressedImage>(
-            subscribe_topic, 10,
+            subscribe_topic, rclcpp::QoS(200),
             std::bind(&H264DecoderNode::compressed_image_callback, this, std::placeholders::_1));
 
         publisher_ = this->create_publisher<sensor_msgs::msg::Image>(publish_topic, 10);
 
-        publisher_thread_ = std::thread(&H264DecoderNode::PublisherThreadLoop, this);
-        
         InitFFmpegDecoder();
+        decoder_thread_ = std::thread(&H264DecoderNode::DecoderThreadLoop, this);
+        publisher_thread_ = std::thread(&H264DecoderNode::PublisherThreadLoop, this);
 
         RCLCPP_INFO(this->get_logger(), "H.264 Decoder Node initialized");
         RCLCPP_INFO(this->get_logger(), "Subscribing to: %s", subscribe_topic.c_str());
         RCLCPP_INFO(this->get_logger(), "Publishing to: %s", publish_topic.c_str());
         RCLCPP_INFO(this->get_logger(), "Skip frame: %d, I-frame only: %s", skip_frame_, i_frame_only_ ? "true" : "false");
+        RCLCPP_INFO(this->get_logger(), "Decoder: %s, threads: %d, compressed queue: %zu, publish queue: %zu",
+                    decoder_name_.c_str(), decoder_threads_, max_compressed_queue_size_, max_queue_size_);
+        RCLCPP_INFO(this->get_logger(), "Output size: %d x %d (use 0 x 0 for full decoded size)", output_width_, output_height_);
     }
 
     ~H264DecoderNode() {
+        stop_decoder_thread_ = true;
+        compressed_queue_cv_.notify_one();
+        if (decoder_thread_.joinable()) {
+            decoder_thread_.join();
+        }
+
         stop_publisher_thread_ = true;
         queue_cv_.notify_one();
         if (publisher_thread_.joinable()) {
