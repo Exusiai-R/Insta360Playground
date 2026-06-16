@@ -13,6 +13,7 @@
 
 # Compiled Dynamic libraries
 *.so
+!src/insta360_ros_driver/lib/libCameraSDK.so
 *.dylib
 *.dll
 
@@ -43,12 +44,25 @@
 *.cache
 __pycache__
 
+# ML model weights are deployment artifacts, not source.
+*.pt
+*.onnx
+*.engine
+
 # local SDK archives/extracted vendor drops
 /src/newsdk/
+*.xz
+*.tar_*
+*.tar.xz
+*.zip
 
 # vscode files
 /.vscode
 /.VSCodeCounter
+
+# local agent/tooling state
+/.agents
+/.codex
 
 # vim 文件
 *.swp

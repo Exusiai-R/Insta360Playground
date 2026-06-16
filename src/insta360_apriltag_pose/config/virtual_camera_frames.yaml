@@ -1,0 +1,27 @@
+frames:
+  rig_frame: insta360_virtual_rig
+  cameras:
+    front:
+      frame_id: virtual_camera_front
+      translation: [0.0, 0.0, 0.0]
+      rotation_rpy_deg: [0.0, 0.0, 0.0]
+    right:
+      frame_id: virtual_camera_right
+      translation: [0.0, 0.0, 0.0]
+      rotation_rpy_deg: [0.0, -90.0, 0.0]
+    back:
+      frame_id: virtual_camera_back
+      translation: [0.0, 0.0, 0.0]
+      rotation_rpy_deg: [0.0, 180.0, 0.0]
+    left:
+      frame_id: virtual_camera_left
+      translation: [0.0, 0.0, 0.0]
+      rotation_rpy_deg: [0.0, 90.0, 0.0]
+    up:
+      frame_id: virtual_camera_up
+      translation: [0.0, 0.0, 0.0]
+      rotation_rpy_deg: [-90.0, 0.0, 0.0]
+    down:
+      frame_id: virtual_camera_down
+      translation: [0.0, 0.0, 0.0]
+      rotation_rpy_deg: [90.0, 0.0, 0.0]

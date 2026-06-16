@@ -1,0 +1,7 @@
+bag/
+image_capture/
+lib/*
+!lib/libCameraSDK.so
+.vscode/
+*.pyc
+__pycache__/

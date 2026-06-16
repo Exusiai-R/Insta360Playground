@@ -1,0 +1,86 @@
+# Default data-collection profile: keep a stable 2K compressed stream and record MAVROS data.
+workspace:
+  dir: ~/Desktop/Insta360Playground
+
+session:
+  bag_base_dir: ~/Desktop
+  name_prefix: insta360_2k_stream
+  record_bag: true
+
+mavros:
+  enable: true
+  fcu_port: /dev/ttyTHS1
+  baud: 921600
+  system_id: 1
+  target_system_id: 2
+  component_id: 191
+  imu_rate: 200.0
+
+camera:
+  stream_mode: camera_sdk_live
+  video_resolution: RES_2560_1280P30
+  video_bitrate_mbps: 12.0
+  ready_timeout_sec: 20
+  start_retries: 2
+  retry_delay_sec: 3
+  sdk_live_capture_bitrate_mbps: 0.0
+  using_lrv: false
+  enable_audio: false
+  enable_gyro: true
+  service_port: 18080
+  clean_stale_processes: true
+  wait_for_video_subscribers: true
+  wait_for_video_subscribers_timeout_sec: 8.0
+
+decoder:
+  enable: false
+  name: h264_v4l2m2m
+  threads: 2
+  output_width: 640
+  output_height: 320
+  expected_stream_width: 2560
+  expected_stream_height: 1280
+  compressed_queue_size: 30
+  max_queue_size: 1
+
+equirectangular:
+  enable: false
+
+virtual_cameras:
+  enable: false
+  config: ""
+  ready_timeout_sec: 20
+  output_width: 960
+  output_height: 960
+  max_output_fps: 0.0
+  interpolation: linear
+  crop_size: 0
+  fisheye_radius_scale: 1.0
+  seam_blend_deg: 0.0
+  seam_z_offset: 0.0
+  back_translation_z_offset: 0.0
+  exposure_balance: true
+  exposure_balance_alpha: 0.05
+  exposure_balance_max_gain: 1.35
+  tuner:
+    enable: false
+    host: 0.0.0.0
+    port: 8765
+
+apriltag:
+  enable: false
+  performance_profile: balanced
+  tags_config: ""
+  frames_config: ""
+  tag_family: ""
+  tag_size: ""
+  rig_frame: insta360_virtual_rig
+  dedup_window_ms: 50.0
+  publish_tf: true
+  preview:
+    enable: true
+    topic: /insta360/tags/preview
+    rate: 10.0
+    tile_width: 480
+    tile_height: 360
+    show_window: false

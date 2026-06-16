@@ -1,0 +1,15 @@
+apriltag:
+  ros__parameters:
+    tag_family: 36h11
+    tag_size: 0.162
+    tag_ids: []
+    max_hamming: 0
+    image_transport: raw
+    pose_estimation_method: ""
+    detector:
+      threads: 1
+      decimate: 2.0
+      blur: 0.0
+      refine: true
+      sharpening: 0.25
+      debug: false

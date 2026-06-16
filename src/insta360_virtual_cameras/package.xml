@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>insta360_virtual_cameras</name>
+  <version>0.1.0</version>
+  <description>Generate multiple rectilinear pinhole virtual cameras from an equirectangular Insta360 stream.</description>
+  <maintainer email="nvidia@example.com">nvidia</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>rclpy</depend>
+  <depend>cv_bridge</depend>
+  <depend>rcl_interfaces</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
