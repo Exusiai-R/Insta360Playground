@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>insta360_yolo_azimuth</name>
+  <version>0.1.0</version>
+  <description>TensorRT YOLO azimuth detector for Insta360 virtual cameras.</description>
+  <maintainer email="nvidia@example.com">nvidia</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_python</buildtool_depend>
+
+  <depend>rclpy</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>cv_bridge</depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

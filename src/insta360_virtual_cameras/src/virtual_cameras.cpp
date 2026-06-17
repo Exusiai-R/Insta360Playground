@@ -6,6 +6,10 @@
 #include <vector>
 
 #include <opencv2/opencv.hpp>
+#ifdef INSTA360_HAS_OPENCV_CUDA
+#include <opencv2/core/cuda.hpp>
+#include <opencv2/cudawarping.hpp>
+#endif
 
 #include "cv_bridge/cv_bridge.h"
 #include "rcl_interfaces/msg/set_parameters_result.hpp"
@@ -114,6 +118,7 @@ public:
         max_output_fps_ = declare_parameter<double>("max_output_fps", 0.0);
         default_fov_deg_ = declare_parameter<double>("fov_deg", 90.0);
         interpolation_ = ToLower(declare_parameter<std::string>("interpolation", "linear"));
+        use_cuda_remap_ = declare_parameter<bool>("use_cuda_remap", true);
 
         projection_model_ = ToLower(declare_parameter<std::string>("projection_model", "sdk_polynomial"));
         crop_size_ = declare_parameter<int>("crop_size", 0);
@@ -134,6 +139,7 @@ public:
         exposure_balance_alpha_ = declare_parameter<double>("exposure_balance_alpha", 0.05);
         exposure_balance_max_gain_ = declare_parameter<double>("exposure_balance_max_gain", 1.35);
         exposure_balance_radius_scale_ = declare_parameter<double>("exposure_balance_radius_scale", 0.70);
+        exposure_balance_lock_after_frames_ = declare_parameter<int>("exposure_balance_lock_after_frames", 45);
         sdk_source_width_ = declare_parameter<double>("sdk_source_width", 10752.0);
         sdk_source_height_ = declare_parameter<double>("sdk_source_height", 5376.0);
         front_lens_center_ = declare_parameter<std::vector<double>>("front_lens_center", {8064.150, 2695.390});
@@ -156,6 +162,7 @@ public:
         fov_deg_ = declare_parameter<std::vector<double>>("fov_deg_per_camera", std::vector<double>{});
 
         normalizeParameters();
+        initializeCudaRemap();
         updateCalibration();
         createPublishers();
 
@@ -187,6 +194,14 @@ private:
         cv::Mat back_map_x;
         cv::Mat back_map_y;
         cv::Mat front_weight;
+#ifdef INSTA360_HAS_OPENCV_CUDA
+        cv::cuda::GpuMat d_map_x;
+        cv::cuda::GpuMat d_map_y;
+        cv::cuda::GpuMat d_front_map_x;
+        cv::cuda::GpuMat d_front_map_y;
+        cv::cuda::GpuMat d_back_map_x;
+        cv::cuda::GpuMat d_back_map_y;
+#endif
     };
 
     struct SplitLayout {
@@ -237,6 +252,7 @@ private:
         exposure_balance_alpha_ = std::clamp(exposure_balance_alpha_, 0.0, 1.0);
         exposure_balance_max_gain_ = std::clamp(exposure_balance_max_gain_, 1.0, 3.0);
         exposure_balance_radius_scale_ = std::clamp(exposure_balance_radius_scale_, 0.20, 0.95);
+        exposure_balance_lock_after_frames_ = std::max(exposure_balance_lock_after_frames_, 0);
         sdk_source_width_ = std::max(sdk_source_width_, 1.0);
         sdk_source_height_ = std::max(sdk_source_height_, 1.0);
         front_lens_radius_ = std::max(front_lens_radius_, 1.0);
@@ -259,6 +275,10 @@ private:
                 if (name == "projection_model") {
                     projection_model_ = ToLower(param.as_string());
                     rebuild_maps = true;
+                } else if (name == "use_cuda_remap") {
+                    use_cuda_remap_ = param.as_bool();
+                    initializeCudaRemap();
+                    uploadAllCudaMaps();
                 } else if (name == "fisheye_radius_scale") {
                     fisheye_radius_scale_ = param.as_double();
                     rebuild_maps = true;
@@ -299,11 +319,15 @@ private:
                     reset_exposure = true;
                 } else if (name == "exposure_balance_alpha") {
                     exposure_balance_alpha_ = param.as_double();
+                    reset_exposure = true;
                 } else if (name == "exposure_balance_max_gain") {
                     exposure_balance_max_gain_ = param.as_double();
                     reset_exposure = true;
                 } else if (name == "exposure_balance_radius_scale") {
                     exposure_balance_radius_scale_ = param.as_double();
+                    reset_exposure = true;
+                } else if (name == "exposure_balance_lock_after_frames") {
+                    exposure_balance_lock_after_frames_ = param.as_int();
                     reset_exposure = true;
                 } else if (name == "rotation_deg_back_to_front") {
                     rotation_deg_back_to_front_ = param.as_double_array();
@@ -353,18 +377,106 @@ private:
         if (reset_exposure) {
             exposure_mask_.release();
             exposure_gain_initialized_ = false;
+            exposure_balance_locked_ = false;
+            exposure_balance_frames_ = 0;
             back_exposure_gain_ = cv::Scalar(1.0, 1.0, 1.0, 1.0);
         }
 
         if (rebuild_maps || reset_exposure) {
             RCLCPP_INFO(get_logger(),
-                        "Updated virtual camera params: model=%s radius=%.3f seam_z=%.3f back_z=%.3f exposure=%s alpha=%.3f max_gain=%.2f",
+                        "Updated virtual camera params: model=%s radius=%.3f seam_z=%.3f back_z=%.3f exposure=%s alpha=%.3f max_gain=%.2f lock_after=%d",
                         projection_model_.c_str(), fisheye_radius_scale_, seam_z_offset_, back_translation_z_offset_,
                         exposure_balance_ ? "true" : "false",
-                        exposure_balance_alpha_, exposure_balance_max_gain_);
+                        exposure_balance_alpha_, exposure_balance_max_gain_, exposure_balance_lock_after_frames_);
         }
         return result;
     }
+
+    void initializeCudaRemap() {
+#ifdef INSTA360_HAS_OPENCV_CUDA
+        cuda_remap_available_ = false;
+        if (!use_cuda_remap_) {
+            RCLCPP_INFO(get_logger(), "CUDA remap disabled by parameter; using CPU cv::remap.");
+            return;
+        }
+        try {
+            const int device_count = cv::cuda::getCudaEnabledDeviceCount();
+            if (device_count <= 0) {
+                RCLCPP_WARN(get_logger(), "CUDA remap requested, but OpenCV reports no CUDA device; using CPU cv::remap.");
+                return;
+            }
+            cv::cuda::setDevice(0);
+            cuda_remap_available_ = true;
+            cuda_runtime_warning_logged_ = false;
+            RCLCPP_INFO(get_logger(), "CUDA remap enabled with OpenCV cudawarping on device 0 (%d CUDA device(s)).", device_count);
+        } catch (const cv::Exception& e) {
+            RCLCPP_WARN(get_logger(), "CUDA remap initialization failed: %s; using CPU cv::remap.", e.what());
+        }
+#else
+        cuda_remap_available_ = false;
+        if (use_cuda_remap_) {
+            RCLCPP_WARN(get_logger(), "OpenCV cudawarping was not linked; using CPU cv::remap.");
+        }
+#endif
+    }
+
+    void uploadCudaMaps(CameraMap& map) {
+#ifdef INSTA360_HAS_OPENCV_CUDA
+        if (!cuda_remap_available_) {
+            return;
+        }
+        try {
+            if (!map.map_x.empty() && !map.map_y.empty()) {
+                map.d_map_x.upload(map.map_x);
+                map.d_map_y.upload(map.map_y);
+            }
+            if (!map.front_map_x.empty() && !map.front_map_y.empty()) {
+                map.d_front_map_x.upload(map.front_map_x);
+                map.d_front_map_y.upload(map.front_map_y);
+            }
+            if (!map.back_map_x.empty() && !map.back_map_y.empty()) {
+                map.d_back_map_x.upload(map.back_map_x);
+                map.d_back_map_y.upload(map.back_map_y);
+            }
+        } catch (const cv::Exception& e) {
+            cuda_remap_available_ = false;
+            RCLCPP_WARN(get_logger(), "Uploading remap tables to CUDA failed: %s; falling back to CPU cv::remap.", e.what());
+        }
+#else
+        (void)map;
+#endif
+    }
+
+    void uploadAllCudaMaps() {
+        for (auto& map : maps_) {
+            uploadCudaMaps(map);
+        }
+    }
+
+#ifdef INSTA360_HAS_OPENCV_CUDA
+    bool cudaRemap(const cv::cuda::GpuMat& src,
+                   cv::Mat& dst,
+                   const cv::cuda::GpuMat& map_x,
+                   const cv::cuda::GpuMat& map_y,
+                   int border_mode,
+                   const cv::Scalar& border_value) {
+        if (!cuda_remap_available_ || src.empty() || map_x.empty() || map_y.empty()) {
+            return false;
+        }
+        try {
+            cv::cuda::GpuMat d_dst;
+            cv::cuda::remap(src, d_dst, map_x, map_y, interpolation_flag_, border_mode, border_value);
+            d_dst.download(dst);
+            return true;
+        } catch (const cv::Exception& e) {
+            if (!cuda_runtime_warning_logged_) {
+                RCLCPP_WARN(get_logger(), "CUDA remap failed at runtime: %s; falling back to CPU cv::remap.", e.what());
+                cuda_runtime_warning_logged_ = true;
+            }
+            return false;
+        }
+    }
+#endif
 
     void updateCalibration() {
         back_to_front_rotation_ = BackToFrontRotation(
@@ -435,6 +547,7 @@ private:
                     camera_map.map_y.at<float>(v, u) = static_cast<float>(src_y);
                 }
             }
+            uploadCudaMaps(camera_map);
             maps_.push_back(std::move(camera_map));
         }
 
@@ -582,6 +695,7 @@ private:
                     }
                 }
             }
+            uploadCudaMaps(camera_map);
             maps_.push_back(std::move(camera_map));
         }
 
@@ -653,14 +767,28 @@ private:
             }
         }
 
-        if (!exposure_gain_initialized_) {
-            back_exposure_gain_ = target_gain;
-            exposure_gain_initialized_ = true;
-        } else {
-            for (int c = 0; c < 3; ++c) {
-                back_exposure_gain_[c] =
-                    (1.0 - exposure_balance_alpha_) * back_exposure_gain_[c] +
-                    exposure_balance_alpha_ * target_gain[c];
+        if (!exposure_balance_locked_) {
+            if (!exposure_gain_initialized_) {
+                back_exposure_gain_ = target_gain;
+                exposure_gain_initialized_ = true;
+            } else {
+                for (int c = 0; c < 3; ++c) {
+                    back_exposure_gain_[c] =
+                        (1.0 - exposure_balance_alpha_) * back_exposure_gain_[c] +
+                        exposure_balance_alpha_ * target_gain[c];
+                }
+            }
+
+            if (exposure_balance_lock_after_frames_ > 0) {
+                ++exposure_balance_frames_;
+                if (exposure_balance_frames_ >= exposure_balance_lock_after_frames_) {
+                    exposure_balance_locked_ = true;
+                    RCLCPP_INFO(
+                        get_logger(),
+                        "Locked front/back exposure balance after %d frames: BGR gain=(%.3f, %.3f, %.3f)",
+                        exposure_balance_frames_,
+                        back_exposure_gain_[0], back_exposure_gain_[1], back_exposure_gain_[2]);
+                }
             }
         }
 
@@ -747,9 +875,31 @@ private:
             if (input.cols != input_width_ || input.rows != input_height_ || maps_.empty()) {
                 initEquirectangularMaps(input.cols, input.rows);
             }
+#ifdef INSTA360_HAS_OPENCV_CUDA
+            cv::cuda::GpuMat d_input;
+            bool input_uploaded_to_cuda = false;
+            if (cuda_remap_available_) {
+                try {
+                    d_input.upload(input);
+                    input_uploaded_to_cuda = true;
+                } catch (const cv::Exception& e) {
+                    if (!cuda_runtime_warning_logged_) {
+                        RCLCPP_WARN(get_logger(), "Uploading equirectangular input to CUDA failed: %s; using CPU remap.", e.what());
+                        cuda_runtime_warning_logged_ = true;
+                    }
+                }
+            }
+#endif
             for (const auto& map : maps_) {
                 cv::Mat output;
+#ifdef INSTA360_HAS_OPENCV_CUDA
+                if (!input_uploaded_to_cuda || !cudaRemap(d_input, output, map.d_map_x, map.d_map_y,
+                                                          cv::BORDER_WRAP, cv::Scalar())) {
+                    cv::remap(input, output, map.map_x, map.map_y, interpolation_flag_, cv::BORDER_WRAP);
+                }
+#else
                 cv::remap(input, output, map.map_x, map.map_y, interpolation_flag_, cv::BORDER_WRAP);
+#endif
                 outputs.push_back(std::move(output));
             }
         } else {
@@ -763,14 +913,49 @@ private:
                 initDualFisheyeMaps(front.cols, front.rows);
             }
 
+#ifdef INSTA360_HAS_OPENCV_CUDA
+            cv::cuda::GpuMat d_front;
+            cv::cuda::GpuMat d_back;
+            bool fisheye_uploaded_to_cuda = false;
+            if (cuda_remap_available_) {
+                try {
+                    d_front.upload(front);
+                    d_back.upload(back);
+                    fisheye_uploaded_to_cuda = true;
+                } catch (const cv::Exception& e) {
+                    if (!cuda_runtime_warning_logged_) {
+                        RCLCPP_WARN(get_logger(), "Uploading dual fisheye images to CUDA failed: %s; using CPU remap.", e.what());
+                        cuda_runtime_warning_logged_ = true;
+                    }
+                }
+            }
+#endif
+
             for (const auto& map : maps_) {
                 cv::Mat front_output;
                 cv::Mat back_output;
                 cv::Mat output = cv::Mat::zeros(output_height_, output_width_, input.type());
+#ifdef INSTA360_HAS_OPENCV_CUDA
+                const bool front_done = fisheye_uploaded_to_cuda &&
+                    cudaRemap(d_front, front_output, map.d_front_map_x, map.d_front_map_y,
+                              cv::BORDER_CONSTANT, cv::Scalar(0, 0, 0));
+                const bool back_done = fisheye_uploaded_to_cuda &&
+                    cudaRemap(d_back, back_output, map.d_back_map_x, map.d_back_map_y,
+                              cv::BORDER_CONSTANT, cv::Scalar(0, 0, 0));
+                if (!front_done) {
+                    cv::remap(front, front_output, map.front_map_x, map.front_map_y,
+                              interpolation_flag_, cv::BORDER_CONSTANT, cv::Scalar(0, 0, 0));
+                }
+                if (!back_done) {
+                    cv::remap(back, back_output, map.back_map_x, map.back_map_y,
+                              interpolation_flag_, cv::BORDER_CONSTANT, cv::Scalar(0, 0, 0));
+                }
+#else
                 cv::remap(front, front_output, map.front_map_x, map.front_map_y,
                           interpolation_flag_, cv::BORDER_CONSTANT, cv::Scalar(0, 0, 0));
                 cv::remap(back, back_output, map.back_map_x, map.back_map_y,
                           interpolation_flag_, cv::BORDER_CONSTANT, cv::Scalar(0, 0, 0));
+#endif
                 if (seam_blend_deg_ <= 1e-6) {
                     cv::Mat front_mask;
                     cv::threshold(map.front_weight, front_mask, 0.5, 255.0, cv::THRESH_BINARY);
@@ -813,6 +998,9 @@ private:
     int crop_height_{0};
     int crop_size_{0};
     int interpolation_flag_{cv::INTER_LINEAR};
+    bool use_cuda_remap_{true};
+    bool cuda_remap_available_{false};
+    bool cuda_runtime_warning_logged_{false};
     double default_fov_deg_{90.0};
     double fisheye_radius_scale_{1.0};
     double seam_blend_deg_{0.0};
@@ -828,7 +1016,10 @@ private:
     double exposure_balance_alpha_{0.05};
     double exposure_balance_max_gain_{1.35};
     double exposure_balance_radius_scale_{0.70};
+    int exposure_balance_lock_after_frames_{45};
+    int exposure_balance_frames_{0};
     bool exposure_gain_initialized_{false};
+    bool exposure_balance_locked_{false};
     cv::Scalar back_exposure_gain_{1.0, 1.0, 1.0, 1.0};
     cv::Mat exposure_mask_;
     std::vector<double> translation_;

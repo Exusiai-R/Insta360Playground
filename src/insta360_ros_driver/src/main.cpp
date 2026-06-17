@@ -34,6 +34,46 @@ bool ParseStreamMode(const std::string& name, StreamMode& mode) {
     return false;
 }
 
+bool ParseExposureMode(const std::string& name, ins_camera::PhotographyOptions_ExposureMode& mode) {
+    static const std::unordered_map<std::string, ins_camera::PhotographyOptions_ExposureMode> kModes = {
+        {"AUTO", ins_camera::AUTO},
+        {"ISO_PRIORITY", ins_camera::ISO_PRIORITY},
+        {"SHUTTER_PRIORITY", ins_camera::SHUTTER_PRIORITY},
+        {"MANUAL", ins_camera::MANUAL},
+        {"ADAPTIVE", ins_camera::ADAPTIVE},
+        {"FULL_AUTO", ins_camera::FULL_AUTO},
+    };
+    const auto match = kModes.find(name);
+    if (match == kModes.end()) {
+        return false;
+    }
+    mode = match->second;
+    return true;
+}
+
+bool ParseWhiteBalance(const std::string& name, ins_camera::PhotographyOptions_WhiteBalance& wb) {
+    static const std::unordered_map<std::string, ins_camera::PhotographyOptions_WhiteBalance> kModes = {
+        {"WB_AUTO", ins_camera::WB_AUTO},
+        {"AUTO", ins_camera::WB_AUTO},
+        {"WB_2700K", ins_camera::WB_2700K},
+        {"2700K", ins_camera::WB_2700K},
+        {"WB_4000K", ins_camera::WB_4000K},
+        {"4000K", ins_camera::WB_4000K},
+        {"WB_5000K", ins_camera::WB_5000K},
+        {"5000K", ins_camera::WB_5000K},
+        {"WB_6500K", ins_camera::WB_6500K},
+        {"6500K", ins_camera::WB_6500K},
+        {"WB_7500K", ins_camera::WB_7500K},
+        {"7500K", ins_camera::WB_7500K},
+    };
+    const auto match = kModes.find(name);
+    if (match == kModes.end()) {
+        return false;
+    }
+    wb = match->second;
+    return true;
+}
+
 bool ParseVideoResolution(const std::string& name, ins_camera::VideoResolution& resolution) {
     static const std::unordered_map<std::string, ins_camera::VideoResolution> kResolutions = {
         {"RES_3840_1920P30", ins_camera::VideoResolution::RES_3840_1920P30},
@@ -239,6 +279,12 @@ public:
         node_->declare_parameter<int>("camera_service_port", 18080);
         node_->declare_parameter<bool>("wait_for_video_subscribers", true);
         node_->declare_parameter<double>("wait_for_video_subscribers_timeout_sec", 8.0);
+        node_->declare_parameter<std::string>("camera_white_balance", "");
+        node_->declare_parameter<std::string>("camera_exposure_mode", "");
+        node_->declare_parameter<int>("camera_iso", 0);
+        node_->declare_parameter<double>("camera_shutter_speed", 0.0);
+        node_->declare_parameter<int>("camera_ev_bias", 0);
+        node_->declare_parameter<int>("camera_video_iso_top_limit", 0);
     }
 
     ~CameraWrapper() {
@@ -319,6 +365,8 @@ private:
             return false;
         }
 
+        apply_camera_image_settings(ins_camera::CameraFunctionMode::FUNCTION_MODE_LIVE_STREAM);
+
         ins_camera::RecordParams record_params;
         record_params.resolution = video_resolution;
         record_params.bitrate = static_cast<int32_t>(MbpsToBitsPerSecond(capture_bitrate_mbps));
@@ -334,6 +382,69 @@ private:
         }
 
         return true;
+    }
+
+    void apply_camera_image_settings(ins_camera::CameraFunctionMode mode) {
+        const std::string wb_name = node_->get_parameter("camera_white_balance").as_string();
+        if (!wb_name.empty()) {
+            ins_camera::PhotographyOptions_WhiteBalance wb;
+            if (!ParseWhiteBalance(wb_name, wb)) {
+                RCLCPP_WARN(node_->get_logger(), "Unsupported camera_white_balance=%s; keeping camera default.", wb_name.c_str());
+            } else {
+                auto settings = std::make_shared<ins_camera::CaptureSettings>();
+                settings->SetWhiteBalance(wb);
+                if (cam->SetCaptureSettings(mode, settings)) {
+                    RCLCPP_INFO(node_->get_logger(), "Camera white balance set for live stream: %s", wb_name.c_str());
+                } else {
+                    RCLCPP_WARN(node_->get_logger(), "Camera rejected white balance setting for live stream: %s", wb_name.c_str());
+                }
+            }
+        }
+
+        const std::string exposure_mode_name = node_->get_parameter("camera_exposure_mode").as_string();
+        const int iso = node_->get_parameter("camera_iso").as_int();
+        const double shutter_speed = node_->get_parameter("camera_shutter_speed").as_double();
+        const int ev_bias = node_->get_parameter("camera_ev_bias").as_int();
+        const int iso_top_limit = node_->get_parameter("camera_video_iso_top_limit").as_int();
+        if (exposure_mode_name.empty() && iso <= 0 && shutter_speed <= 0.0 && ev_bias == 0 && iso_top_limit <= 0) {
+            return;
+        }
+
+        auto settings = std::make_shared<ins_camera::ExposureSettings>();
+        if (!exposure_mode_name.empty()) {
+            ins_camera::PhotographyOptions_ExposureMode exposure_mode;
+            if (!ParseExposureMode(exposure_mode_name, exposure_mode)) {
+                RCLCPP_WARN(node_->get_logger(), "Unsupported camera_exposure_mode=%s; keeping camera default.", exposure_mode_name.c_str());
+                return;
+            }
+            settings->SetExposureMode(exposure_mode);
+        }
+        if (iso > 0) {
+            settings->SetIso(iso);
+        }
+        if (shutter_speed > 0.0) {
+            settings->SetShutterSpeed(shutter_speed);
+        }
+        if (ev_bias != 0) {
+            settings->SetEVBias(ev_bias);
+        }
+        if (iso_top_limit > 0) {
+            settings->SetVideoISOTopLimit(iso_top_limit);
+        }
+
+        if (cam->SetExposureSettings(mode, settings)) {
+            RCLCPP_INFO(
+                node_->get_logger(),
+                "Camera exposure settings applied for live stream: mode=%s iso=%d shutter=%.6f ev=%d iso_top=%d",
+                exposure_mode_name.empty() ? "<unchanged>" : exposure_mode_name.c_str(),
+                iso, shutter_speed, ev_bias, iso_top_limit);
+        } else {
+            RCLCPP_WARN(
+                node_->get_logger(),
+                "Camera rejected exposure settings for live stream: mode=%s iso=%d shutter=%.6f ev=%d iso_top=%d",
+                exposure_mode_name.empty() ? "<unchanged>" : exposure_mode_name.c_str(),
+                iso, shutter_speed, ev_bias, iso_top_limit);
+        }
     }
 
     int start_live_stream(StreamMode stream_mode) {

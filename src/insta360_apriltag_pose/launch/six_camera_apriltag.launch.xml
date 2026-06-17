@@ -3,6 +3,7 @@
     <arg name="tags_config" default="$(find-pkg-share insta360_apriltag_pose)/config/tags.yaml"/>
     <arg name="frames_config" default="$(find-pkg-share insta360_apriltag_pose)/config/virtual_camera_frames.yaml"/>
     <arg name="output_namespace" default="/virtual_camera"/>
+    <arg name="camera_names" default="front,right,back,left,up,down"/>
     <arg name="tag_family" default=""/>
     <arg name="tag_size" default=""/>
     <arg name="rig_frame" default="insta360_virtual_rig"/>
@@ -21,6 +22,7 @@
         <arg name="tags_config" value="$(var tags_config)"/>
         <arg name="frames_config" value="$(var frames_config)"/>
         <arg name="output_namespace" value="$(var output_namespace)"/>
+        <arg name="camera_names" value="$(var camera_names)"/>
         <arg name="tag_family" value="$(var tag_family)"/>
         <arg name="tag_size" value="$(var tag_size)"/>
         <arg name="rig_frame" value="$(var rig_frame)"/>

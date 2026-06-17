@@ -71,6 +71,7 @@ private:
 
     bool use_gstreamer_decoder_ = true;
     std::string gstreamer_pipeline_desc_;
+    bool swap_red_blue_ = false;
 
     GstElement* gst_pipeline_ = nullptr;
     GstElement* gst_appsrc_ = nullptr;
@@ -104,8 +105,8 @@ private:
     int frame_counter_ = 0;
     bool i_frame_only_ = false;
     bool waiting_for_keyframe_ = true;
-    int output_width_ = 1280;
-    int output_height_ = 640;
+    int output_width_ = 640;
+    int output_height_ = 320;
     int expected_stream_width_ = 2560;
     int expected_stream_height_ = 1280;
     size_t unexpected_stream_resolution_count_ = 0;
@@ -850,6 +851,10 @@ private:
                 frame_out = bgr_view.clone();
             }
 
+            if (swap_red_blue_) {
+                cv::cvtColor(frame_out, frame_out, cv::COLOR_BGR2RGB);
+            }
+
             gst_buffer_unmap(out_buffer, &map);
             gst_sample_unref(sample);
 
@@ -1038,12 +1043,13 @@ public:
         this->declare_parameter("i_frame_only", false);
         this->declare_parameter("use_gstreamer_decoder", true);
         this->declare_parameter("gstreamer_pipeline", "");
+        this->declare_parameter("swap_red_blue", false);
         this->declare_parameter("decoder_name", "h264_v4l2m2m");
         this->declare_parameter("decoder_threads", 1);
         this->declare_parameter("max_queue_size", 1);
-        this->declare_parameter("compressed_queue_size", 8);
-        this->declare_parameter("output_width", 1280);
-        this->declare_parameter("output_height", 640);
+        this->declare_parameter("compressed_queue_size", 30);
+        this->declare_parameter("output_width", 640);
+        this->declare_parameter("output_height", 320);
         this->declare_parameter("expected_stream_width", 2560);
         this->declare_parameter("expected_stream_height", 1280);
 
@@ -1054,6 +1060,7 @@ public:
         i_frame_only_ = this->get_parameter("i_frame_only").as_bool();
         use_gstreamer_decoder_ = this->get_parameter("use_gstreamer_decoder").as_bool();
         gstreamer_pipeline_desc_ = this->get_parameter("gstreamer_pipeline").as_string();
+        swap_red_blue_ = this->get_parameter("swap_red_blue").as_bool();
         decoder_name_ = this->get_parameter("decoder_name").as_string();
         decoder_threads_ = this->get_parameter("decoder_threads").as_int();
 
@@ -1123,6 +1130,8 @@ public:
         RCLCPP_INFO(this->get_logger(), "Output size: %d x %d (use 0 x 0 for full decoded size)",
                     output_width_,
                     output_height_);
+        RCLCPP_INFO(this->get_logger(), "Color correction: swap_red_blue=%s",
+                    swap_red_blue_ ? "true" : "false");
         RCLCPP_INFO(this->get_logger(), "Expected H.264 stream size: %d x %d (use 0 x 0 to disable guard)",
                     expected_stream_width_,
                     expected_stream_height_);

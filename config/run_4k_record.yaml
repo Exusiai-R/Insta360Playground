@@ -28,6 +28,12 @@ camera:
   enable_audio: false
   enable_gyro: true
   service_port: 18080
+  white_balance: WB_AUTO
+  exposure_mode: ""
+  iso: 0
+  shutter_speed: 0.0
+  ev_bias: 0
+  video_iso_top_limit: 0
   clean_stale_processes: true
   wait_for_video_subscribers: true
   wait_for_video_subscribers_timeout_sec: 8.0
@@ -35,6 +41,9 @@ camera:
 decoder:
   enable: false
   name: h264_v4l2m2m
+  use_gstreamer_decoder: true
+  gstreamer_pipeline: ""
+  swap_red_blue: false
   threads: 2
   output_width: 640
   output_height: 320
@@ -54,6 +63,7 @@ virtual_cameras:
   output_height: 960
   max_output_fps: 0.0
   interpolation: linear
+  use_cuda_remap: true
   crop_size: 0
   fisheye_radius_scale: 1.0
   seam_blend_deg: 0.0
@@ -62,6 +72,7 @@ virtual_cameras:
   exposure_balance: true
   exposure_balance_alpha: 0.05
   exposure_balance_max_gain: 1.35
+  exposure_balance_lock_after_frames: 45
   tuner:
     enable: false
     host: 0.0.0.0

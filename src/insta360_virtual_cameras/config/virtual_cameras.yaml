@@ -10,6 +10,7 @@ virtual_cameras:
     output_height: 960
     fov_deg: 100.0
     interpolation: linear
+    use_cuda_remap: true
     projection_model: sdk_polynomial
     crop_size: 0
     fisheye_radius_scale: 1.0
@@ -30,6 +31,7 @@ virtual_cameras:
     exposure_balance_alpha: 0.05
     exposure_balance_max_gain: 1.35
     exposure_balance_radius_scale: 0.70
+    exposure_balance_lock_after_frames: 45
 
     # Insta360 X5 CameraSDK offset[1] polynomial fisheye profile.
     # Source coordinates are from the SDK's 10752x5376 dual-fisheye canvas.

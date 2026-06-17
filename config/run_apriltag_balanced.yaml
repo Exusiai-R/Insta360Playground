@@ -6,10 +6,10 @@ workspace:
 session:
   bag_base_dir: ~/Desktop
   name_prefix: insta360_apriltag
-  record_bag: true
+  record_bag: false
 
 mavros:
-  enable: true
+  enable: false
   fcu_port: /dev/ttyTHS1
   baud: 921600
   system_id: 1
@@ -24,11 +24,17 @@ camera:
   ready_timeout_sec: 20
   start_retries: 2
   retry_delay_sec: 3
-  sdk_live_capture_bitrate_mbps: 2000.0
+  sdk_live_capture_bitrate_mbps: 0.0
   using_lrv: false
   enable_audio: false
   enable_gyro: true
   service_port: 18080
+  white_balance: WB_AUTO
+  exposure_mode: ""
+  iso: 0
+  shutter_speed: 0.0
+  ev_bias: 0
+  video_iso_top_limit: 0
   clean_stale_processes: true
   wait_for_video_subscribers: true
   wait_for_video_subscribers_timeout_sec: 8.0
@@ -36,6 +42,9 @@ camera:
 decoder:
   enable: true
   name: h264_v4l2m2m
+  use_gstreamer_decoder: true
+  gstreamer_pipeline: ""
+  swap_red_blue: false
   threads: 2
   output_width: 640
   output_height: 320
@@ -49,12 +58,13 @@ equirectangular:
 
 virtual_cameras:
   enable: true
-  config: ""
+  config: ~/Desktop/Insta360Playground/src/insta360_virtual_cameras/config/virtual_cameras_apriltag_fast.yaml
   ready_timeout_sec: 20
   output_width: 320
   output_height: 320
-  max_output_fps: 8.0
+  max_output_fps: 5.0
   interpolation: nearest
+  use_cuda_remap: true
   crop_size: 0
   fisheye_radius_scale: 1.0
   seam_blend_deg: 0.0
@@ -63,18 +73,24 @@ virtual_cameras:
   exposure_balance: true
   exposure_balance_alpha: 0.05
   exposure_balance_max_gain: 1.35
+  exposure_balance_lock_after_frames: 45
   tuner:
     enable: false
     host: 0.0.0.0
     port: 8765
 
-apriltag:
+yolo:
   enable: true
+  config: ~/Desktop/Insta360Playground/src/insta360_yolo_azimuth/config/yolo_azimuth.yaml
+
+apriltag:
+  enable: false
   # Keep this high so the script does not apply additional profile overrides.
   # This file already lowers downstream decode/virtual/tag load while keeping raw stream at 2K.
   performance_profile: high
   tags_config: ""
   frames_config: ""
+  camera_names: front,right,back,left
   tag_family: ""
   tag_size: 0.15
   rig_frame: insta360_virtual_rig
@@ -83,7 +99,7 @@ apriltag:
   preview:
     enable: true
     topic: /insta360/tags/preview
-    rate: 5.0
+    rate: 3.0
     tile_width: 320
     tile_height: 240
-    show_window: true
+    show_window: false

@@ -53,11 +53,20 @@ mapping = {
     "ENABLE_AUDIO": ("camera", "enable_audio"),
     "ENABLE_GYRO": ("camera", "enable_gyro"),
     "CAMERA_SERVICE_PORT": ("camera", "service_port"),
+    "CAMERA_WHITE_BALANCE": ("camera", "white_balance"),
+    "CAMERA_EXPOSURE_MODE": ("camera", "exposure_mode"),
+    "CAMERA_ISO": ("camera", "iso"),
+    "CAMERA_SHUTTER_SPEED": ("camera", "shutter_speed"),
+    "CAMERA_EV_BIAS": ("camera", "ev_bias"),
+    "CAMERA_VIDEO_ISO_TOP_LIMIT": ("camera", "video_iso_top_limit"),
     "CLEAN_STALE_INSTA360_PROCESSES": ("camera", "clean_stale_processes"),
     "WAIT_FOR_VIDEO_SUBSCRIBERS": ("camera", "wait_for_video_subscribers"),
     "WAIT_FOR_VIDEO_SUBSCRIBERS_TIMEOUT_SEC": ("camera", "wait_for_video_subscribers_timeout_sec"),
     "DECODE_PREVIEW": ("decoder", "enable"),
     "DECODER_NAME": ("decoder", "name"),
+    "USE_GSTREAMER_DECODER": ("decoder", "use_gstreamer_decoder"),
+    "GSTREAMER_PIPELINE": ("decoder", "gstreamer_pipeline"),
+    "DECODER_SWAP_RED_BLUE": ("decoder", "swap_red_blue"),
     "DECODER_THREADS": ("decoder", "threads"),
     "DECODER_OUTPUT_WIDTH": ("decoder", "output_width"),
     "DECODER_OUTPUT_HEIGHT": ("decoder", "output_height"),
@@ -74,6 +83,7 @@ mapping = {
     "VIRTUAL_OUTPUT_HEIGHT": ("virtual_cameras", "output_height"),
     "VIRTUAL_MAX_OUTPUT_FPS": ("virtual_cameras", "max_output_fps"),
     "VIRTUAL_INTERPOLATION": ("virtual_cameras", "interpolation"),
+    "VIRTUAL_USE_CUDA_REMAP": ("virtual_cameras", "use_cuda_remap"),
     "VIRTUAL_CROP_SIZE": ("virtual_cameras", "crop_size"),
     "VIRTUAL_FISHEYE_RADIUS_SCALE": ("virtual_cameras", "fisheye_radius_scale"),
     "VIRTUAL_SEAM_BLEND_DEG": ("virtual_cameras", "seam_blend_deg"),
@@ -82,13 +92,17 @@ mapping = {
     "VIRTUAL_EXPOSURE_BALANCE": ("virtual_cameras", "exposure_balance"),
     "VIRTUAL_EXPOSURE_BALANCE_ALPHA": ("virtual_cameras", "exposure_balance_alpha"),
     "VIRTUAL_EXPOSURE_BALANCE_MAX_GAIN": ("virtual_cameras", "exposure_balance_max_gain"),
+    "VIRTUAL_EXPOSURE_BALANCE_LOCK_AFTER_FRAMES": ("virtual_cameras", "exposure_balance_lock_after_frames"),
     "VIRTUAL_TUNER": ("virtual_cameras", "tuner", "enable"),
     "VIRTUAL_TUNER_HOST": ("virtual_cameras", "tuner", "host"),
     "VIRTUAL_TUNER_PORT": ("virtual_cameras", "tuner", "port"),
+    "YOLO_AZIMUTH": ("yolo", "enable"),
+    "YOLO_CONFIG": ("yolo", "config"),
     "APRILTAG_POSE": ("apriltag", "enable"),
     "APRILTAG_PERFORMANCE_PROFILE": ("apriltag", "performance_profile"),
     "APRILTAG_TAGS_CONFIG": ("apriltag", "tags_config"),
     "APRILTAG_FRAMES_CONFIG": ("apriltag", "frames_config"),
+    "APRILTAG_CAMERA_NAMES": ("apriltag", "camera_names"),
     "APRILTAG_TAG_FAMILY": ("apriltag", "tag_family"),
     "APRILTAG_TAG_SIZE": ("apriltag", "tag_size"),
     "APRILTAG_RIG_FRAME": ("apriltag", "rig_frame"),
@@ -160,6 +174,12 @@ USING_LRV="${USING_LRV:-false}"
 ENABLE_AUDIO="${ENABLE_AUDIO:-false}"
 ENABLE_GYRO="${ENABLE_GYRO:-true}"
 CAMERA_SERVICE_PORT="${CAMERA_SERVICE_PORT:-18080}"
+CAMERA_WHITE_BALANCE="${CAMERA_WHITE_BALANCE:-}"
+CAMERA_EXPOSURE_MODE="${CAMERA_EXPOSURE_MODE:-}"
+CAMERA_ISO="${CAMERA_ISO:-0}"
+CAMERA_SHUTTER_SPEED="${CAMERA_SHUTTER_SPEED:-0.0}"
+CAMERA_EV_BIAS="${CAMERA_EV_BIAS:-0}"
+CAMERA_VIDEO_ISO_TOP_LIMIT="${CAMERA_VIDEO_ISO_TOP_LIMIT:-0}"
 CLEAN_STALE_INSTA360_PROCESSES="${CLEAN_STALE_INSTA360_PROCESSES:-true}"
 WAIT_FOR_VIDEO_SUBSCRIBERS="${WAIT_FOR_VIDEO_SUBSCRIBERS:-true}"
 WAIT_FOR_VIDEO_SUBSCRIBERS_TIMEOUT_SEC="${WAIT_FOR_VIDEO_SUBSCRIBERS_TIMEOUT_SEC:-8.0}"
@@ -169,6 +189,9 @@ VIRTUAL_CAMERAS="${VIRTUAL_CAMERAS:-false}"
 VIRTUAL_CONFIG="${VIRTUAL_CONFIG:-}"
 VIRTUAL_READY_TIMEOUT_SEC="${VIRTUAL_READY_TIMEOUT_SEC:-20}"
 DECODER_NAME="${DECODER_NAME:-h264_v4l2m2m}"
+USE_GSTREAMER_DECODER="${USE_GSTREAMER_DECODER:-true}"
+GSTREAMER_PIPELINE="${GSTREAMER_PIPELINE:-}"
+DECODER_SWAP_RED_BLUE="${DECODER_SWAP_RED_BLUE:-false}"
 DECODER_THREADS="${DECODER_THREADS:-2}"
 DECODER_OUTPUT_WIDTH_WAS_SET="${USER_DECODER_OUTPUT_WIDTH_WAS_SET}"
 DECODER_OUTPUT_WIDTH="${DECODER_OUTPUT_WIDTH:-640}"
@@ -189,6 +212,7 @@ VIRTUAL_MAX_OUTPUT_FPS_WAS_SET="${USER_VIRTUAL_MAX_OUTPUT_FPS_WAS_SET}"
 VIRTUAL_MAX_OUTPUT_FPS="${VIRTUAL_MAX_OUTPUT_FPS:-0.0}"
 VIRTUAL_INTERPOLATION_WAS_SET="${USER_VIRTUAL_INTERPOLATION_WAS_SET}"
 VIRTUAL_INTERPOLATION="${VIRTUAL_INTERPOLATION:-linear}"
+VIRTUAL_USE_CUDA_REMAP="${VIRTUAL_USE_CUDA_REMAP:-true}"
 VIRTUAL_CROP_SIZE="${VIRTUAL_CROP_SIZE:-0}"
 VIRTUAL_FISHEYE_RADIUS_SCALE_WAS_SET="${USER_VIRTUAL_FISHEYE_RADIUS_SCALE_WAS_SET}"
 VIRTUAL_FISHEYE_RADIUS_SCALE="${VIRTUAL_FISHEYE_RADIUS_SCALE:-1.0}"
@@ -198,13 +222,17 @@ VIRTUAL_BACK_TRANSLATION_Z_OFFSET="${VIRTUAL_BACK_TRANSLATION_Z_OFFSET:-0.0}"
 VIRTUAL_EXPOSURE_BALANCE="${VIRTUAL_EXPOSURE_BALANCE:-true}"
 VIRTUAL_EXPOSURE_BALANCE_ALPHA="${VIRTUAL_EXPOSURE_BALANCE_ALPHA:-0.05}"
 VIRTUAL_EXPOSURE_BALANCE_MAX_GAIN="${VIRTUAL_EXPOSURE_BALANCE_MAX_GAIN:-1.35}"
+VIRTUAL_EXPOSURE_BALANCE_LOCK_AFTER_FRAMES="${VIRTUAL_EXPOSURE_BALANCE_LOCK_AFTER_FRAMES:-45}"
 VIRTUAL_TUNER="${VIRTUAL_TUNER:-false}"
 VIRTUAL_TUNER_HOST="${VIRTUAL_TUNER_HOST:-0.0.0.0}"
 VIRTUAL_TUNER_PORT="${VIRTUAL_TUNER_PORT:-8765}"
+YOLO_AZIMUTH="${YOLO_AZIMUTH:-false}"
+YOLO_CONFIG="${YOLO_CONFIG:-}"
 APRILTAG_POSE="${APRILTAG_POSE:-false}"
 APRILTAG_PERFORMANCE_PROFILE="${APRILTAG_PERFORMANCE_PROFILE:-balanced}"
 APRILTAG_TAGS_CONFIG="${APRILTAG_TAGS_CONFIG:-}"
 APRILTAG_FRAMES_CONFIG="${APRILTAG_FRAMES_CONFIG:-}"
+APRILTAG_CAMERA_NAMES="${APRILTAG_CAMERA_NAMES:-}"
 APRILTAG_TAG_FAMILY="${APRILTAG_TAG_FAMILY:-}"
 APRILTAG_TAG_SIZE="${APRILTAG_TAG_SIZE:-}"
 APRILTAG_RIG_FRAME="${APRILTAG_RIG_FRAME:-insta360_virtual_rig}"
@@ -245,6 +273,7 @@ CAMERA_PID=""
 BAG_PID=""
 MAVROS_PID=""
 VIRTUAL_CAMERAS_PID=""
+YOLO_AZIMUTH_PID=""
 APRILTAG_POSE_PID=""
 
 cleanup() {
@@ -266,6 +295,10 @@ cleanup() {
         kill -INT "${APRILTAG_POSE_PID}" 2>/dev/null || true
         wait "${APRILTAG_POSE_PID}" 2>/dev/null || true
     fi
+    if [ -n "${YOLO_AZIMUTH_PID}" ]; then
+        kill -INT "${YOLO_AZIMUTH_PID}" 2>/dev/null || true
+        wait "${YOLO_AZIMUTH_PID}" 2>/dev/null || true
+    fi
     if [ -n "${VIRTUAL_CAMERAS_PID}" ]; then
         kill -INT "${VIRTUAL_CAMERAS_PID}" 2>/dev/null || true
         wait "${VIRTUAL_CAMERAS_PID}" 2>/dev/null || true
@@ -285,6 +318,8 @@ else
     echo "请先运行: ${WORKSPACE_DIR}/scripts/deploy_orin_nx.sh --build-only"
     exit 1
 fi
+
+export ROS2CLI_DISABLE_DAEMON="${ROS2CLI_DISABLE_DAEMON:-1}"
 
 set -u
 
@@ -319,27 +354,44 @@ cleanup_stale_insta360_processes() {
 
 start_camera_launch() {
     echo "启动 Insta360 压缩取流与解码预览..."
-    ros2 launch insta360_ros_driver bringup.launch.xml \
-        stream_mode:="${STREAM_MODE}" \
-        video_resolution:="${VIDEO_RESOLUTION}" \
-        video_bitrate_mbps:="${VIDEO_BITRATE_MBPS}" \
-        sdk_live_capture_bitrate_mbps:="${SDK_LIVE_CAPTURE_BITRATE_MBPS}" \
-        using_lrv:="${USING_LRV}" \
-        enable_audio:="${ENABLE_AUDIO}" \
-        enable_gyro:="${ENABLE_GYRO}" \
-        camera_service_port:="${CAMERA_SERVICE_PORT}" \
-        wait_for_video_subscribers:="${WAIT_FOR_VIDEO_SUBSCRIBERS}" \
-        wait_for_video_subscribers_timeout_sec:="${WAIT_FOR_VIDEO_SUBSCRIBERS_TIMEOUT_SEC}" \
-        decode_preview:="${DECODE_PREVIEW}" \
-        equirectangular:="${EQUIRECTANGULAR}" \
-        decoder_name:="${DECODER_NAME}" \
-        decoder_threads:="${DECODER_THREADS}" \
-        decoder_output_width:="${DECODER_OUTPUT_WIDTH}" \
-        decoder_output_height:="${DECODER_OUTPUT_HEIGHT}" \
-        decoder_expected_stream_width:="${DECODER_EXPECTED_STREAM_WIDTH}" \
-        decoder_expected_stream_height:="${DECODER_EXPECTED_STREAM_HEIGHT}" \
-        decoder_compressed_queue_size:="${DECODER_COMPRESSED_QUEUE_SIZE}" \
-        decoder_max_queue_size:="${DECODER_MAX_QUEUE_SIZE}" &
+    CAMERA_LAUNCH_ARGS=(
+        stream_mode:="${STREAM_MODE}"
+        video_resolution:="${VIDEO_RESOLUTION}"
+        video_bitrate_mbps:="${VIDEO_BITRATE_MBPS}"
+        sdk_live_capture_bitrate_mbps:="${SDK_LIVE_CAPTURE_BITRATE_MBPS}"
+        using_lrv:="${USING_LRV}"
+        enable_audio:="${ENABLE_AUDIO}"
+        enable_gyro:="${ENABLE_GYRO}"
+        camera_service_port:="${CAMERA_SERVICE_PORT}"
+        camera_iso:="${CAMERA_ISO}"
+        camera_shutter_speed:="${CAMERA_SHUTTER_SPEED}"
+        camera_ev_bias:="${CAMERA_EV_BIAS}"
+        camera_video_iso_top_limit:="${CAMERA_VIDEO_ISO_TOP_LIMIT}"
+        wait_for_video_subscribers:="${WAIT_FOR_VIDEO_SUBSCRIBERS}"
+        wait_for_video_subscribers_timeout_sec:="${WAIT_FOR_VIDEO_SUBSCRIBERS_TIMEOUT_SEC}"
+        decode_preview:="${DECODE_PREVIEW}"
+        equirectangular:="${EQUIRECTANGULAR}"
+        decoder_name:="${DECODER_NAME}"
+        use_gstreamer_decoder:="${USE_GSTREAMER_DECODER}"
+        decoder_swap_red_blue:="${DECODER_SWAP_RED_BLUE}"
+        decoder_threads:="${DECODER_THREADS}"
+        decoder_output_width:="${DECODER_OUTPUT_WIDTH}"
+        decoder_output_height:="${DECODER_OUTPUT_HEIGHT}"
+        decoder_expected_stream_width:="${DECODER_EXPECTED_STREAM_WIDTH}"
+        decoder_expected_stream_height:="${DECODER_EXPECTED_STREAM_HEIGHT}"
+        decoder_compressed_queue_size:="${DECODER_COMPRESSED_QUEUE_SIZE}"
+        decoder_max_queue_size:="${DECODER_MAX_QUEUE_SIZE}"
+    )
+    if [ -n "${CAMERA_WHITE_BALANCE}" ]; then
+        CAMERA_LAUNCH_ARGS+=(camera_white_balance:="${CAMERA_WHITE_BALANCE}")
+    fi
+    if [ -n "${CAMERA_EXPOSURE_MODE}" ]; then
+        CAMERA_LAUNCH_ARGS+=(camera_exposure_mode:="${CAMERA_EXPOSURE_MODE}")
+    fi
+    if [ -n "${GSTREAMER_PIPELINE}" ]; then
+        CAMERA_LAUNCH_ARGS+=(gstreamer_pipeline:="${GSTREAMER_PIPELINE}")
+    fi
+    ros2 launch insta360_ros_driver bringup.launch.xml "${CAMERA_LAUNCH_ARGS[@]}" &
     CAMERA_PID=$!
 }
 
@@ -353,35 +405,67 @@ stop_camera_launch() {
 
 wait_for_video_ready() {
     local topic="/dual_fisheye/image/compressed"
-    if [ "${DECODE_PREVIEW}" = "true" ]; then
-        topic="/dual_fisheye/image"
-    fi
-    echo "等待首帧: ${topic} (timeout ${VIDEO_READY_TIMEOUT_SEC}s)..."
-    wait_for_topic_once "${topic}" "${VIDEO_READY_TIMEOUT_SEC}" /tmp/insta360_video_ready.log
+    echo "等待 CameraSDK 压缩首包: ${topic} (timeout ${VIDEO_READY_TIMEOUT_SEC}s)..."
+    wait_for_topic_once "${topic}" "${VIDEO_READY_TIMEOUT_SEC}" /tmp/insta360_video_ready.log "sensor_msgs.msg:CompressedImage"
 }
 
 wait_for_virtual_camera_ready() {
     local topic="/virtual_camera/front/image"
     echo "等待虚拟镜头首帧: ${topic} (timeout ${VIRTUAL_READY_TIMEOUT_SEC}s)..."
-    wait_for_topic_once "${topic}" "${VIRTUAL_READY_TIMEOUT_SEC}" /tmp/insta360_virtual_ready.log
+    wait_for_topic_once "${topic}" "${VIRTUAL_READY_TIMEOUT_SEC}" /tmp/insta360_virtual_ready.log "sensor_msgs.msg:Image"
 }
 
 wait_for_topic_once() {
     local topic="$1"
     local timeout_sec="$2"
     local log_file="$3"
+    local msg_type="$4"
     timeout_sec="${timeout_sec%.*}"
-    local deadline=$((SECONDS + timeout_sec))
     : > "${log_file}"
-    while [ "${SECONDS}" -lt "${deadline}" ]; do
-        if ros2 topic info "${topic}" >>"${log_file}" 2>&1; then
-            if timeout 3s ros2 topic echo "${topic}" --once --field header >>"${log_file}" 2>&1; then
-                return 0
-            fi
-        fi
-        sleep 1
-    done
-    return 1
+    python3 - "${topic}" "${timeout_sec}" "${msg_type}" >>"${log_file}" 2>&1 <<'PY'
+import importlib
+import sys
+import time
+import uuid
+
+import rclpy
+from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
+
+topic = sys.argv[1]
+timeout_sec = float(sys.argv[2])
+msg_type = sys.argv[3]
+module_name, class_name = msg_type.split(":", 1)
+msg_cls = getattr(importlib.import_module(module_name), class_name)
+
+rclpy.init(args=None)
+node = rclpy.create_node(f"insta360_wait_for_topic_{uuid.uuid4().hex[:8]}")
+got_message = {"value": False}
+
+def callback(_msg):
+    got_message["value"] = True
+
+qos = QoSProfile(
+    history=HistoryPolicy.KEEP_LAST,
+    depth=1,
+    reliability=ReliabilityPolicy.BEST_EFFORT,
+)
+subscription = node.create_subscription(msg_cls, topic, callback, qos)
+deadline = time.monotonic() + timeout_sec
+try:
+    while rclpy.ok() and time.monotonic() < deadline and not got_message["value"]:
+        rclpy.spin_once(node, timeout_sec=0.2)
+finally:
+    node.destroy_subscription(subscription)
+    node.destroy_node()
+    rclpy.shutdown()
+
+if got_message["value"]:
+    print(f"received one message from {topic}")
+    sys.exit(0)
+
+print(f"timeout waiting for {topic}")
+sys.exit(1)
+PY
 }
 
 check_single_compressed_publisher() {
@@ -439,6 +523,18 @@ if [ "${VIRTUAL_CAMERAS}" = "true" ] && [ -n "${VIRTUAL_CONFIG}" ] && [ ! -f "${
     exit 1
 fi
 
+if [ "${YOLO_AZIMUTH}" = "true" ]; then
+    VIRTUAL_CAMERAS="true"
+    if [ -n "${YOLO_CONFIG}" ] && [ ! -f "${YOLO_CONFIG}" ]; then
+        echo "找不到 YOLO 参数文件: ${YOLO_CONFIG}"
+        exit 1
+    fi
+    if ! ros2 pkg prefix insta360_yolo_azimuth >/dev/null 2>&1; then
+        echo "找不到 insta360_yolo_azimuth 包，请先运行 colcon build。"
+        exit 1
+    fi
+fi
+
 if [ "${APRILTAG_POSE}" = "true" ]; then
     VIRTUAL_CAMERAS="true"
     if [ "${APRILTAG_PERFORMANCE_PROFILE}" = "balanced" ]; then
@@ -489,6 +585,7 @@ if [ "${VIRTUAL_CAMERAS}" = "true" ]; then
         output_height:="${VIRTUAL_OUTPUT_HEIGHT}"
         max_output_fps:="${VIRTUAL_MAX_OUTPUT_FPS}"
         interpolation:="${VIRTUAL_INTERPOLATION}"
+        use_cuda_remap:="${VIRTUAL_USE_CUDA_REMAP}"
         fisheye_radius_scale:="${VIRTUAL_FISHEYE_RADIUS_SCALE}"
         seam_blend_deg:="${VIRTUAL_SEAM_BLEND_DEG}"
         seam_z_offset:="${VIRTUAL_SEAM_Z_OFFSET}"
@@ -496,6 +593,7 @@ if [ "${VIRTUAL_CAMERAS}" = "true" ]; then
         exposure_balance:="${VIRTUAL_EXPOSURE_BALANCE}"
         exposure_balance_alpha:="${VIRTUAL_EXPOSURE_BALANCE_ALPHA}"
         exposure_balance_max_gain:="${VIRTUAL_EXPOSURE_BALANCE_MAX_GAIN}"
+        exposure_balance_lock_after_frames:="${VIRTUAL_EXPOSURE_BALANCE_LOCK_AFTER_FRAMES}"
         tuner:="${VIRTUAL_TUNER}"
         tuner_host:="${VIRTUAL_TUNER_HOST}"
         tuner_port:="${VIRTUAL_TUNER_PORT}"
@@ -514,8 +612,23 @@ if [ "${VIRTUAL_CAMERAS}" = "true" ]; then
     echo "虚拟镜头首帧已收到。"
 fi
 
+if [ "${YOLO_AZIMUTH}" = "true" ]; then
+    echo "启动 TensorRT YOLO 方位角识别..."
+    YOLO_LAUNCH_ARGS=()
+    if [ -n "${YOLO_CONFIG}" ]; then
+        echo "加载 YOLO 参数文件: ${YOLO_CONFIG}"
+        YOLO_LAUNCH_ARGS+=(config:="${YOLO_CONFIG}")
+    fi
+    ros2 launch insta360_yolo_azimuth yolo_azimuth.launch.xml "${YOLO_LAUNCH_ARGS[@]}" > /tmp/yolo_azimuth_boot.log 2>&1 &
+    YOLO_AZIMUTH_PID=$!
+fi
+
 if [ "${APRILTAG_POSE}" = "true" ]; then
-    echo "启动六虚拟镜头 AprilTag 位姿融合..."
+    if [ -n "${APRILTAG_CAMERA_NAMES}" ]; then
+        echo "启动虚拟镜头 AprilTag 位姿融合: ${APRILTAG_CAMERA_NAMES}"
+    else
+        echo "启动六虚拟镜头 AprilTag 位姿融合..."
+    fi
     APRILTAG_LAUNCH_ARGS=(
         output_namespace:="/virtual_camera"
         rig_frame:="${APRILTAG_RIG_FRAME}"
@@ -535,6 +648,9 @@ if [ "${APRILTAG_POSE}" = "true" ]; then
     fi
     if [ -n "${APRILTAG_FRAMES_CONFIG}" ]; then
         APRILTAG_LAUNCH_ARGS+=(frames_config:="${APRILTAG_FRAMES_CONFIG}")
+    fi
+    if [ -n "${APRILTAG_CAMERA_NAMES}" ]; then
+        APRILTAG_LAUNCH_ARGS+=(camera_names:="${APRILTAG_CAMERA_NAMES}")
     fi
     if [ -n "${APRILTAG_TAG_FAMILY}" ]; then
         APRILTAG_LAUNCH_ARGS+=(tag_family:="${APRILTAG_TAG_FAMILY}")

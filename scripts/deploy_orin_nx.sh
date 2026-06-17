@@ -134,7 +134,7 @@ cd "${WORKSPACE_DIR}"
 set +u
 source /opt/ros/humble/setup.bash
 set -u
-colcon build --packages-select insta360_ros_driver insta360_virtual_cameras insta360_calibration insta360_apriltag_pose
+colcon build --packages-select insta360_ros_driver insta360_virtual_cameras insta360_calibration insta360_apriltag_pose insta360_yolo_azimuth
 
 if [ "${BUILD_ONLY}" = true ]; then
     log "Build-only mode completed."
@@ -156,6 +156,7 @@ ros2 pkg prefix insta360_ros_driver >/dev/null
 ros2 pkg prefix insta360_virtual_cameras >/dev/null
 ros2 pkg prefix insta360_calibration >/dev/null
 ros2 pkg prefix insta360_apriltag_pose >/dev/null
+ros2 pkg prefix insta360_yolo_azimuth >/dev/null
 
 log "Deployment completed."
 echo

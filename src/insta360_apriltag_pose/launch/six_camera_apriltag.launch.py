@@ -8,7 +8,7 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 
-CAMERA_NAMES = ["front", "right", "back", "left", "up", "down"]
+DEFAULT_CAMERA_NAMES = ["front", "right", "back", "left", "up", "down"]
 
 
 def normalize_family(value):
@@ -23,6 +23,11 @@ def load_yaml(path):
         return {}
     with open(path, "r", encoding="utf-8") as f:
         return yaml.safe_load(f) or {}
+
+
+def parse_camera_names(value):
+    names = [name.strip() for name in str(value or "").split(",") if name.strip()]
+    return names or list(DEFAULT_CAMERA_NAMES)
 
 
 def launch_setup(context, *args, **kwargs):
@@ -41,6 +46,7 @@ def launch_setup(context, *args, **kwargs):
     preview_tile_width = int(LaunchConfiguration("preview_tile_width").perform(context))
     preview_tile_height = int(LaunchConfiguration("preview_tile_height").perform(context))
     preview_show_window = LaunchConfiguration("preview_show_window").perform(context).lower() == "true"
+    camera_names = parse_camera_names(LaunchConfiguration("camera_names").perform(context))
 
     tag_data = load_yaml(tags_config).get("apriltag", {}).get("ros__parameters", {})
     tag_family = normalize_family(LaunchConfiguration("tag_family").perform(context) or tag_data.get("tag_family", "36h11"))
@@ -61,7 +67,7 @@ def launch_setup(context, *args, **kwargs):
     image_transport = str(tag_data.get("image_transport", "raw"))
 
     actions = []
-    for camera in CAMERA_NAMES:
+    for camera in camera_names:
         image_topic = f"{output_namespace}/{camera}/image"
         info_topic = f"{output_namespace}/{camera}/camera_info"
         detections_topic = f"{output_namespace}/{camera}/tag_detections"
@@ -86,7 +92,7 @@ def launch_setup(context, *args, **kwargs):
         ))
 
     fuser_parameters = {
-        "camera_names": CAMERA_NAMES,
+        "camera_names": camera_names,
         "frames_config": frames_config or os.path.join(pkg_share, "config", "virtual_camera_frames.yaml"),
         "output_topic": "/insta360/tags/detections",
         "rig_frame": rig_frame,
@@ -114,7 +120,7 @@ def launch_setup(context, *args, **kwargs):
             name="tag_preview_node",
             output="screen",
             parameters=[{
-                "camera_names": CAMERA_NAMES,
+                "camera_names": camera_names,
                 "output_namespace": output_namespace,
                 "output_topic": preview_topic,
                 "frames_config": frames_config or os.path.join(pkg_share, "config", "virtual_camera_frames.yaml"),
@@ -137,6 +143,7 @@ def generate_launch_description():
         DeclareLaunchArgument("tags_config", default_value=default_tags),
         DeclareLaunchArgument("frames_config", default_value=default_frames),
         DeclareLaunchArgument("output_namespace", default_value="/virtual_camera"),
+        DeclareLaunchArgument("camera_names", default_value=",".join(DEFAULT_CAMERA_NAMES)),
         DeclareLaunchArgument("tag_family", default_value=""),
         DeclareLaunchArgument("tag_size", default_value=""),
         DeclareLaunchArgument("rig_frame", default_value="insta360_virtual_rig"),

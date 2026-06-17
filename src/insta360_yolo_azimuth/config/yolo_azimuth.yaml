@@ -1,0 +1,25 @@
+yolo_azimuth:
+  ros__parameters:
+    onnx_path: ~/Desktop/Insta360Playground/TRT/yolov5.onnx
+    engine_path: ~/Desktop/Insta360Playground/TRT/yolov5.cache
+    build_engine_if_missing: false
+    input_size: 640
+    confidence_threshold: 0.60
+    nms_threshold: 0.45
+    max_detections: 8
+    min_box_area_ratio: 0.001
+    max_box_area_ratio: 0.70
+    log_raw_output_once: true
+    class_names: []
+    camera_names: [front, right, back, left]
+    camera_yaws_deg: [0.0, 90.0, 180.0, 270.0]
+    camera_fovs_deg: [110.0, 110.0, 110.0, 110.0]
+    image_namespace: /virtual_camera
+    azimuth_topic: /insta360/yolo/azimuths
+    dial_topic: /insta360/yolo/dial_image
+    debug_image_topic: /insta360/yolo/debug_image
+    dial_size: 640
+    dial_rate: 5.0
+    debug_image_width: 960
+    inference_skip: 0
+    draw_debug_boxes: true

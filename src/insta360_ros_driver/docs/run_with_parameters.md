@@ -204,6 +204,8 @@ camera:
 | --- | --- | --- |
 | `decode_preview` | `false` | 是否启动解码节点；纯采集默认关闭，虚拟相机/AprilTag 会自动开启 |
 | `decoder_name` | `h264_v4l2m2m` | FFmpeg 解码器名，优先走 Jetson V4L2 硬解；打开失败会回退软件 `h264` |
+| `use_gstreamer_decoder` | `true` | 优先使用 GStreamer `nvv4l2decoder + nvvidconv`，这是 Jetson NX 推荐硬解路径 |
+| `gstreamer_pipeline` | 空 | 自定义 GStreamer 管线；留空使用内置 `appsrc ! h264parse ! nvv4l2decoder ! nvvidconv ! ... ! appsink` |
 | `decoder_threads` | `2` | 解码线程数 |
 | `decoder_output_width` | `640` | 解码预览输出宽度；不影响录制的 H.264 压缩流 |
 | `decoder_output_height` | `320` | 解码预览输出高度；不影响录制的 H.264 压缩流 |
@@ -578,6 +580,26 @@ ros2 topic info /dual_fisheye/image/compressed -v
 H.264 decoder resync
 waiting for next keyframe
 Dropping unexpected H.264 stream resolution
+```
+
+正常使用 NX 硬解时，decoder 启动日志应包含：
+
+```text
+Using Jetson GStreamer H.264 decoder pipeline:
+appsrc ... ! h264parse ! nvv4l2decoder ! nvvidconv ... ! appsink
+Decoder backend: GStreamer nvv4l2decoder
+```
+
+如果看到：
+
+```text
+GStreamer decoder init failed; falling back to FFmpeg decoder.
+```
+
+说明没有吃到 Jetson 的 `nvv4l2decoder` 路径，需要检查 GStreamer 插件或禁用硬解回退：
+
+```bash
+USE_GSTREAMER_DECODER=false DECODER_NAME=h264_v4l2m2m ~/Desktop/launch.sh
 ```
 
 这表示压缩流中间断过，decoder 正在等下一个 IDR 关键帧。默认启动流程会先等待订阅者再开流：

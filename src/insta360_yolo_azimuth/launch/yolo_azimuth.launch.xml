@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<launch>
+    <arg name="config" default="$(find-pkg-share insta360_yolo_azimuth)/config/yolo_azimuth.yaml"/>
+    <node pkg="insta360_yolo_azimuth" exec="yolo_azimuth_node" name="yolo_azimuth" output="screen">
+        <param from="$(var config)"/>
+    </node>
+</launch>
