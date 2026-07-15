@@ -8,154 +8,94 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 
-DEFAULT_CAMERA_NAMES = ["front", "right", "back", "left", "up", "down"]
+def load_config(path):
+    path = os.path.abspath(os.path.expanduser(path))
+    if not os.path.isfile(path):
+        raise RuntimeError(f"AprilTag config not found: {path}")
+    with open(path, "r", encoding="utf-8") as stream:
+        return yaml.safe_load(stream) or {}, path
 
 
-def normalize_family(value):
-    text = str(value or "36h11")
-    if text.startswith("tag") and len(text) > 3 and text[3].isdigit():
-        return text[3:]
-    return text
-
-
-def load_yaml(path):
-    if not path or not os.path.isfile(path):
-        return {}
-    with open(path, "r", encoding="utf-8") as f:
-        return yaml.safe_load(f) or {}
-
-
-def parse_camera_names(value):
-    names = [name.strip() for name in str(value or "").split(",") if name.strip()]
-    return names or list(DEFAULT_CAMERA_NAMES)
+def node_parameters(data, name):
+    return dict(data.get(name, {}).get("ros__parameters", {}) or {})
 
 
 def launch_setup(context, *args, **kwargs):
-    pkg_share = get_package_share_directory("insta360_apriltag_pose")
-    tags_config = LaunchConfiguration("tags_config").perform(context)
-    frames_config = LaunchConfiguration("frames_config").perform(context)
-    output_namespace = LaunchConfiguration("output_namespace").perform(context)
-    rig_frame = LaunchConfiguration("rig_frame").perform(context)
-    dedup_window_ms = float(LaunchConfiguration("dedup_window_ms").perform(context))
-    publish_tf = LaunchConfiguration("publish_tf").perform(context).lower() == "true"
-    image_width = float(LaunchConfiguration("image_width").perform(context))
-    image_height = float(LaunchConfiguration("image_height").perform(context))
-    preview = LaunchConfiguration("preview").perform(context).lower() == "true"
-    preview_topic = LaunchConfiguration("preview_topic").perform(context)
-    preview_rate = float(LaunchConfiguration("preview_rate").perform(context))
-    preview_tile_width = int(LaunchConfiguration("preview_tile_width").perform(context))
-    preview_tile_height = int(LaunchConfiguration("preview_tile_height").perform(context))
-    preview_show_window = LaunchConfiguration("preview_show_window").perform(context).lower() == "true"
-    camera_names = parse_camera_names(LaunchConfiguration("camera_names").perform(context))
+    data, config_path = load_config(LaunchConfiguration("config").perform(context))
+    pipeline = data.get("pipeline", {}) or {}
+    cameras = list(pipeline.get("camera_names", ["front", "right", "back", "left", "up", "down"]))
+    namespace = str(pipeline.get("output_namespace", "/virtual_camera")).rstrip("/")
+    frames_config = os.path.expanduser(str(pipeline.get("frames_config", "virtual_camera_frames.yaml")))
+    if not os.path.isabs(frames_config):
+        source_relative_path = os.path.join(os.path.dirname(config_path), frames_config)
+        if os.path.isfile(source_relative_path):
+            frames_config = source_relative_path
+        else:
+            packaged_path = os.path.join(
+                get_package_share_directory("insta360_apriltag_pose"), "config", frames_config)
+            frames_config = packaged_path
 
-    tag_data = load_yaml(tags_config).get("apriltag", {}).get("ros__parameters", {})
-    tag_family = normalize_family(LaunchConfiguration("tag_family").perform(context) or tag_data.get("tag_family", "36h11"))
-    tag_size_text = LaunchConfiguration("tag_size").perform(context)
-    tag_size = float(tag_size_text) if tag_size_text else float(tag_data.get("tag_size", 0.162))
-    max_hamming = int(tag_data.get("max_hamming", 0))
-    tag_ids = tag_data.get("tag_ids", [])
-    detector = tag_data.get("detector", {})
-    detector_parameters = {
-        "threads": int(detector.get("threads", tag_data.get("detector_threads", 1))),
-        "decimate": float(detector.get("decimate", tag_data.get("decimate", 2.0))),
-        "blur": float(detector.get("blur", tag_data.get("blur", 0.0))),
-        "refine": bool(detector.get("refine", tag_data.get("refine_edges", True))),
-        "sharpening": float(detector.get("sharpening", 0.25)),
-        "debug": bool(detector.get("debug", False)),
-    }
-    pose_estimation_method = str(tag_data.get("pose_estimation_method", ""))
-    image_transport = str(tag_data.get("image_transport", "raw"))
+    detector_params = node_parameters(data, "apriltag")
+    tag_size = float(detector_params.get("size", 0.162))
+    max_hamming = int(detector_params.get("max_hamming", 0))
+    tag_ids = [int(value) for value in node_parameters(data, "tag_pose_fuser").get("tag_ids", [])]
 
     actions = []
-    for camera in camera_names:
-        image_topic = f"{output_namespace}/{camera}/image"
-        info_topic = f"{output_namespace}/{camera}/camera_info"
-        detections_topic = f"{output_namespace}/{camera}/tag_detections"
+    for camera in cameras:
         actions.append(Node(
             package="apriltag_ros",
             executable="apriltag_node",
             name=f"{camera}_apriltag",
             output="screen",
-            parameters=[{
-                "image_transport": image_transport,
-                "family": tag_family,
-                "size": tag_size,
-                "max_hamming": max_hamming,
-                "pose_estimation_method": pose_estimation_method,
-                "detector": detector_parameters,
-            }],
+            parameters=[detector_params],
             remappings=[
-                ("image_rect", image_topic),
-                ("camera_info", info_topic),
-                ("detections", detections_topic),
+                ("image_rect", f"{namespace}/{camera}/image"),
+                ("camera_info", f"{namespace}/{camera}/camera_info"),
+                ("detections", f"{namespace}/{camera}/tag_detections"),
             ],
         ))
 
-    fuser_parameters = {
-        "camera_names": camera_names,
-        "frames_config": frames_config or os.path.join(pkg_share, "config", "virtual_camera_frames.yaml"),
-        "output_topic": "/insta360/tags/detections",
-        "rig_frame": rig_frame,
-        "dedup_window_ms": dedup_window_ms,
-        "publish_tf": publish_tf,
-        "image_width": image_width,
-        "image_height": image_height,
+    fuser_params = node_parameters(data, "tag_pose_fuser")
+    fuser_params.pop("tag_ids", None)
+    fuser_params.update({
+        "camera_names": cameras,
+        "frames_config": frames_config,
         "tag_size": tag_size,
         "max_hamming": max_hamming,
-    }
+    })
     if tag_ids:
-        fuser_parameters["tag_ids"] = [int(tag_id) for tag_id in tag_ids]
-
+        fuser_params["tag_ids"] = tag_ids
     actions.append(Node(
         package="insta360_apriltag_pose",
         executable="tag_pose_fuser",
         name="tag_pose_fuser",
         output="screen",
-        parameters=[fuser_parameters],
+        parameters=[fuser_params],
     ))
-    if preview:
+
+    if bool(pipeline.get("preview_enable", True)):
+        preview_params = node_parameters(data, "tag_preview_node")
+        preview_params.update({
+            "camera_names": cameras,
+            "output_namespace": namespace,
+            "frames_config": frames_config,
+            "rig_frame": fuser_params.get("rig_frame", "insta360_virtual_rig"),
+            "tag_size": tag_size,
+        })
         actions.append(Node(
             package="insta360_apriltag_pose",
             executable="tag_preview_node",
             name="tag_preview_node",
             output="screen",
-            parameters=[{
-                "camera_names": camera_names,
-                "output_namespace": output_namespace,
-                "output_topic": preview_topic,
-                "frames_config": frames_config or os.path.join(pkg_share, "config", "virtual_camera_frames.yaml"),
-                "rig_frame": rig_frame,
-                "tag_size": tag_size,
-                "preview_rate": preview_rate,
-                "tile_width": preview_tile_width,
-                "tile_height": preview_tile_height,
-                "show_window": preview_show_window,
-            }],
+            parameters=[preview_params],
         ))
     return actions
 
 
 def generate_launch_description():
-    pkg_share = get_package_share_directory("insta360_apriltag_pose")
-    default_tags = os.path.join(pkg_share, "config", "tags.yaml")
-    default_frames = os.path.join(pkg_share, "config", "virtual_camera_frames.yaml")
+    default_config = os.path.join(
+        get_package_share_directory("insta360_apriltag_pose"), "config", "apriltag_pose.yaml")
     return LaunchDescription([
-        DeclareLaunchArgument("tags_config", default_value=default_tags),
-        DeclareLaunchArgument("frames_config", default_value=default_frames),
-        DeclareLaunchArgument("output_namespace", default_value="/virtual_camera"),
-        DeclareLaunchArgument("camera_names", default_value=",".join(DEFAULT_CAMERA_NAMES)),
-        DeclareLaunchArgument("tag_family", default_value=""),
-        DeclareLaunchArgument("tag_size", default_value=""),
-        DeclareLaunchArgument("rig_frame", default_value="insta360_virtual_rig"),
-        DeclareLaunchArgument("dedup_window_ms", default_value="50.0"),
-        DeclareLaunchArgument("publish_tf", default_value="true"),
-        DeclareLaunchArgument("image_width", default_value="960.0"),
-        DeclareLaunchArgument("image_height", default_value="960.0"),
-        DeclareLaunchArgument("preview", default_value="true"),
-        DeclareLaunchArgument("preview_topic", default_value="/insta360/tags/preview"),
-        DeclareLaunchArgument("preview_rate", default_value="10.0"),
-        DeclareLaunchArgument("preview_tile_width", default_value="480"),
-        DeclareLaunchArgument("preview_tile_height", default_value="360"),
-        DeclareLaunchArgument("preview_show_window", default_value="false"),
+        DeclareLaunchArgument("config", default_value=default_config),
         OpaqueFunction(function=launch_setup),
     ])

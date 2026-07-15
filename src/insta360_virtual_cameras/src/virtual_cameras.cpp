@@ -113,10 +113,10 @@ public:
         input_topic_ = declare_parameter<std::string>("input_topic", "/dual_fisheye/image");
         output_namespace_ = declare_parameter<std::string>("output_namespace", "/virtual_camera");
         frame_id_prefix_ = declare_parameter<std::string>("frame_id_prefix", "virtual_camera");
-        output_width_ = declare_parameter<int>("output_width", 960);
-        output_height_ = declare_parameter<int>("output_height", 960);
-        max_output_fps_ = declare_parameter<double>("max_output_fps", 0.0);
-        default_fov_deg_ = declare_parameter<double>("fov_deg", 90.0);
+        output_width_ = declare_parameter<int>("output_width", 320);
+        output_height_ = declare_parameter<int>("output_height", 320);
+        max_output_fps_ = declare_parameter<double>("max_output_fps", 5.0);
+        default_fov_deg_ = declare_parameter<double>("fov_deg", 110.0);
         interpolation_ = ToLower(declare_parameter<std::string>("interpolation", "linear"));
         use_cuda_remap_ = declare_parameter<bool>("use_cuda_remap", true);
 
@@ -152,13 +152,13 @@ public:
             "back_lens_coeff4", {1.0, -0.18826792, 0.27027416, -0.08805816});
 
         camera_names_ = declare_parameter<std::vector<std::string>>(
-            "camera_names", {"front", "right", "back", "left", "up", "down"});
+            "camera_names", {"front", "right", "back", "left"});
         yaw_deg_ = declare_parameter<std::vector<double>>(
-            "yaw_deg", {0.0, 90.0, 180.0, -90.0, 0.0, 0.0});
+            "yaw_deg", {0.0, 90.0, 180.0, -90.0});
         pitch_deg_ = declare_parameter<std::vector<double>>(
-            "pitch_deg", {0.0, 0.0, 0.0, 0.0, 90.0, -90.0});
+            "pitch_deg", {0.0, 0.0, 0.0, 0.0});
         roll_deg_ = declare_parameter<std::vector<double>>(
-            "roll_deg", {0.0, 0.0, 0.0, 0.0, 0.0, 0.0});
+            "roll_deg", {0.0, 0.0, 0.0, 0.0});
         fov_deg_ = declare_parameter<std::vector<double>>("fov_deg_per_camera", std::vector<double>{});
 
         normalizeParameters();

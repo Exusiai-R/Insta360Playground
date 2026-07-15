@@ -48,7 +48,7 @@ install(PROGRAMS
   DESTINATION lib/${PROJECT_NAME}
 )
 
-install(DIRECTORY config launch docs
+install(DIRECTORY config launch
   DESTINATION share/${PROJECT_NAME}
 )
 

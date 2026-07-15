@@ -107,8 +107,8 @@ private:
     bool waiting_for_keyframe_ = true;
     int output_width_ = 640;
     int output_height_ = 320;
-    int expected_stream_width_ = 2560;
-    int expected_stream_height_ = 1280;
+    int expected_stream_width_ = 0;
+    int expected_stream_height_ = 0;
     size_t unexpected_stream_resolution_count_ = 0;
 
     static bool ContainsH264NalType(const uint8_t* data, size_t size, uint8_t target_type) {
@@ -1050,8 +1050,10 @@ public:
         this->declare_parameter("compressed_queue_size", 30);
         this->declare_parameter("output_width", 640);
         this->declare_parameter("output_height", 320);
-        this->declare_parameter("expected_stream_width", 2560);
-        this->declare_parameter("expected_stream_height", 1280);
+        // Zero means accept the dimensions reported by the selected CameraSDK stream.
+        // This keeps video_resolution as the only user-facing resolution setting.
+        this->declare_parameter("expected_stream_width", 0);
+        this->declare_parameter("expected_stream_height", 0);
 
         std::string subscribe_topic = this->get_parameter("compressed_topic").as_string();
         std::string publish_topic = this->get_parameter("uncompressed_topic").as_string();

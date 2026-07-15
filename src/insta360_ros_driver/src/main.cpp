@@ -285,6 +285,7 @@ public:
         node_->declare_parameter<double>("camera_shutter_speed", 0.0);
         node_->declare_parameter<int>("camera_ev_bias", 0);
         node_->declare_parameter<int>("camera_video_iso_top_limit", 0);
+        node_->declare_parameter<bool>("dump_camera_offset", false);
     }
 
     ~CameraWrapper() {
@@ -534,6 +535,14 @@ private:
             preview_param.crop_info.dst_height,
             preview_param.crop_info.crop_offset_x,
             preview_param.crop_info.crop_offset_y);
+
+        if (node_->get_parameter("dump_camera_offset").as_bool()) {
+            const auto offsets = preview_param.offset.empty() ? cam->GetCameraOffset() : preview_param.offset;
+            RCLCPP_INFO(node_->get_logger(), "CameraSDK returned %zu offset profile(s).", offsets.size());
+            for (size_t i = 0; i < offsets.size(); ++i) {
+                RCLCPP_INFO(node_->get_logger(), "CAMERA_OFFSET[%zu]=%s", i, offsets[i].c_str());
+            }
+        }
 
         return 0;
     }

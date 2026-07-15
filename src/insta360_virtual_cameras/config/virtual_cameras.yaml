@@ -1,53 +1,11 @@
+# 虚拟相机独立配置。
+# 这里只开放 C1/C2/C3；镜头模型、官方 SDK 几何和四路朝向使用程序默认值。
 virtual_cameras:
   ros__parameters:
-    # Default path is direct dual-fisheye -> pinhole, without an intermediate equirectangular topic.
-    # Set input_projection=equirectangular and input_topic=/equirectangular/image only for fallback/debug.
-    input_projection: dual_fisheye
-    input_topic: /dual_fisheye/image
-    output_namespace: /virtual_camera
-    frame_id_prefix: virtual_camera
-    output_width: 960
-    output_height: 960
-    fov_deg: 100.0
-    interpolation: linear
-    use_cuda_remap: true
-    projection_model: sdk_polynomial
-    crop_size: 0
-    fisheye_radius_scale: 1.0
-    seam_blend_deg: 0.0
-    seam_z_offset: 0.0
-    cx_offset: 0.0
-    cy_offset: 0.0
-    front_cx_offset: 0.0
-    front_cy_offset: 0.0
-    back_cx_offset: 0.0
-    back_cy_offset: 0.0
-    # Initial back-to-front extrinsics from X5 CameraSDK offset raw values.
-    # Fine tune seam_z_offset/back_translation_z_offset in the Web tuner if needed.
-    translation: [-0.001815, 0.000255, -0.032240]
-    back_translation_z_offset: 0.0
-    rotation_deg_back_to_front: [0.161, 0.345, -0.342]
-    exposure_balance: true
-    exposure_balance_alpha: 0.05
-    exposure_balance_max_gain: 1.35
-    exposure_balance_radius_scale: 0.70
-    exposure_balance_lock_after_frames: 45
-
-    # Insta360 X5 CameraSDK offset[1] polynomial fisheye profile.
-    # Source coordinates are from the SDK's 10752x5376 dual-fisheye canvas.
-    sdk_source_width: 10752.0
-    sdk_source_height: 5376.0
-    back_lens_center: [2695.070, 2685.860]
-    back_lens_radius: 2659.246
-    back_lens_coeff4: [1.0, -0.18826792, 0.27027416, -0.08805816]
-    front_lens_center: [8064.150, 2695.390]
-    front_lens_radius: 2653.695
-    front_lens_coeff4: [1.0, -0.18789330, 0.26976317, -0.08840336]
-
-    # Six pinhole cameras in cube-map layout. 100 deg FOV keeps overlap between neighbors.
-    # Note: left/right look toward the physical front/back seam; use overlaps for detection de-duplication.
-    camera_names: [front, right, back, left, up, down]
-    yaw_deg: [0.0, 90.0, 180.0, -90.0, 0.0, 0.0]
-    pitch_deg: [0.0, 0.0, 0.0, 0.0, 90.0, -90.0]
-    roll_deg: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-    fov_deg_per_camera: [100.0, 100.0, 100.0, 100.0, 100.0, 100.0]
+    # C1：每路 pinhole 图像尺寸，单位像素。
+    output_width: 320
+    output_height: 320
+    # C2：最高输出帧率；0 表示不限频。
+    max_output_fps: 5.0
+    # C3：四路虚拟镜头的水平视场角，单位度。
+    fov_deg: 110.0

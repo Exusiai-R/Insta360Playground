@@ -12,7 +12,6 @@ setup(
         (f"share/{package_name}", ["package.xml"]),
         (f"share/{package_name}/config", glob("config/*.yaml")),
         (f"share/{package_name}/launch", glob("launch/*.xml")),
-        (f"share/{package_name}/docs", glob("docs/*.md")),
     ],
     install_requires=["setuptools"],
     zip_safe=True,

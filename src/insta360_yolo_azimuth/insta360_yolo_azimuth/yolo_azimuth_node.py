@@ -5,7 +5,7 @@ import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Tuple, Optional
 
 import cv2
 import numpy as np
@@ -285,6 +285,9 @@ class Detection:
     bbox: Tuple[float, float, float, float]
     azimuth_deg: float
     label: str
+    # 原始 22 维装甲板模型的四个角点，已经还原到原图坐标。
+    # 普通 YOLO 输出没有角点时保持 None。
+    corners: Optional[Tuple[Tuple[float, float], Tuple[float, float], Tuple[float, float], Tuple[float, float]]] = None
 
 
 def nms_xyxy(boxes, scores, threshold):
@@ -392,8 +395,8 @@ class YoloAzimuthNode(Node):
 
     def decode_outputs(self, camera, width, height, outputs, scale, pad_x, pad_y):
         output = max(outputs, key=lambda x: x.size)
-        arr = np.asarray(output).reshape(-1, output.shape[-1] if output.ndim >= 2 else 1)
-        boxes, scores, class_ids = [], [], []
+        arr = self.normalize_model_output_rows(output)
+        boxes, scores, class_ids, corners_list = [], [], [], []
         if self.log_raw_output_once and not self.raw_output_logged:
             preview = arr[: min(5, len(arr))]
             arr_min = float(np.nanmin(arr)) if arr.size else 0.0
@@ -404,6 +407,9 @@ class YoloAzimuthNode(Node):
                 f"first_rows={np.array2string(preview, precision=3, suppress_small=True)}")
             self.raw_output_logged = True
 
+        # 标准 YOLO 检测头通常是 85 列及以上：xywh + obj + classes。
+        # 装甲板模型是 22 列：x1 y1 x2 y2 x3 y3 x4 y4 conf color[4] num[9]。
+        # 这里优先保留标准 YOLO 的解析；只有 22 维关键点输出才走装甲板解析。
         if arr.shape[1] >= 85:
             for row in arr:
                 obj = float(row[4])
@@ -420,8 +426,12 @@ class YoloAzimuthNode(Node):
                 boxes.append([x1, y1, x2, y2])
                 scores.append(conf)
                 class_ids.append(cls_id)
+                corners_list.append(None)
+        elif arr.shape[1] >= 22:
+            boxes, scores, class_ids, corners_list = self.decode_armor_keypoint_rows(arr)
         elif arr.shape[1] >= 6:
             boxes, scores, class_ids = self.decode_topk_rows(arr)
+            corners_list = [None] * len(boxes)
 
         keep = nms_xyxy(boxes, scores, self.nms_threshold)[: self.max_detections]
         camera_idx = self.camera_names.index(camera)
@@ -438,6 +448,19 @@ class YoloAzimuthNode(Node):
             x2 = float(np.clip(x2, 0, width - 1))
             y1 = float(np.clip(y1, 0, height - 1))
             y2 = float(np.clip(y2, 0, height - 1))
+
+            corners = None
+            if i < len(corners_list) and corners_list[i] is not None:
+                restored = []
+                for px, py in corners_list[i]:
+                    rx = float(np.clip((float(px) - pad_x) / max(scale, 1e-6), 0, width - 1))
+                    ry = float(np.clip((float(py) - pad_y) / max(scale, 1e-6), 0, height - 1))
+                    restored.append((rx, ry))
+                corners = tuple(restored)
+                xs = [p[0] for p in corners]
+                ys = [p[1] for p in corners]
+                x1, y1, x2, y2 = min(xs), min(ys), max(xs), max(ys)
+
             area_ratio = ((x2 - x1) * (y2 - y1)) / max(float(width * height), 1.0)
             if area_ratio < self.min_box_area_ratio or area_ratio > self.max_box_area_ratio:
                 continue
@@ -445,8 +468,81 @@ class YoloAzimuthNode(Node):
             azimuth = (yaw + ((center_x / max(width, 1)) - 0.5) * fov) % 360.0
             class_id = class_ids[i]
             label = self.class_names[class_id] if 0 <= class_id < len(self.class_names) else str(class_id)
-            detections.append(Detection(camera, class_id, float(scores[i]), (x1, y1, x2, y2), azimuth, label))
+            detections.append(Detection(camera, class_id, float(scores[i]), (x1, y1, x2, y2), azimuth, label, corners))
         return detections
+
+    def normalize_model_output_rows(self, output):
+        arr = np.asarray(output)
+        arr = np.squeeze(arr)
+        if arr.ndim == 0:
+            return np.empty((0, 1), dtype=np.float32)
+        if arr.ndim == 1:
+            return arr.reshape(1, -1)
+        if arr.ndim == 2:
+            # TensorRT/ONNX 常见输出可能是 [N, C]，也可能是 [C, N]。
+            # 当第一维很小、第二维很大时，认为是 [C, N] 并转置。
+            if arr.shape[0] <= 128 and arr.shape[1] > arr.shape[0]:
+                return arr.T
+            return arr
+        return arr.reshape(-1, arr.shape[-1])
+
+    def decode_armor_keypoint_rows(self, arr):
+        boxes, scores, class_ids, corners_list = [], [], [], []
+        for row in arr:
+            if row.shape[0] < 9:
+                continue
+            conf = self.sigmoid(float(row[8]))
+            if not np.isfinite(conf) or conf < self.conf_threshold:
+                continue
+
+            # 原始 22 维输出：x1,y1,x2,y2,x3,y3,x4,y4,conf,color[4],num[9]
+            # 只使用前 8 个角点坐标和第 8 位置信度，后面的颜色/数字分类全部忽略。
+            # 点顺序与原 C++ YOLOV5::parse() 对齐：
+            # [0,1] -> [6,7] -> [4,5] -> [2,3]
+            pts = np.array([
+                [float(row[0]), float(row[1])],
+                [float(row[6]), float(row[7])],
+                [float(row[4]), float(row[5])],
+                [float(row[2]), float(row[3])],
+            ], dtype=np.float32)
+            if not np.all(np.isfinite(pts)):
+                continue
+
+            # 如果导出模型输出的是 0~1 归一化坐标，转回 640 输入尺度。
+            if float(np.max(np.abs(pts))) <= 2.0:
+                pts *= float(self.input_size)
+
+            x1 = float(np.min(pts[:, 0]))
+            y1 = float(np.min(pts[:, 1]))
+            x2 = float(np.max(pts[:, 0]))
+            y2 = float(np.max(pts[:, 1]))
+            if x2 <= x1 or y2 <= y1:
+                continue
+            if x2 < -self.input_size * 0.25 or y2 < -self.input_size * 0.25:
+                continue
+            if x1 > self.input_size * 1.25 or y1 > self.input_size * 1.25:
+                continue
+            area = (x2 - x1) * (y2 - y1)
+            if area <= 4.0 or area > float(self.input_size * self.input_size) * 0.95:
+                continue
+
+            boxes.append([x1, y1, x2, y2])
+            scores.append(float(conf))
+            class_ids.append(0)  # 只保留“armor”这个泛化类别，忽略颜色和数字。
+            corners_list.append(tuple((float(x), float(y)) for x, y in pts))
+
+        if self.log_raw_output_once and not self.layout_logged:
+            self.get_logger().info(
+                f"YOLO layout selected: armor_keypoints_22, valid={len(boxes)}, threshold={self.conf_threshold:.2f}")
+            self.layout_logged = True
+        return boxes, scores, class_ids, corners_list
+
+    @staticmethod
+    def sigmoid(x: float) -> float:
+        if x >= 0.0:
+            return 1.0 / (1.0 + math.exp(-x))
+        exp_x = math.exp(x)
+        return exp_x / (1.0 + exp_x)
 
     def decode_topk_rows(self, arr):
         candidates = []
@@ -561,7 +657,10 @@ class YoloAzimuthNode(Node):
             cv2.putText(img, label, (pt[0] - 18, pt[1] + 6), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (210, 214, 218), 1, cv2.LINE_AA)
 
         colors = [(50, 220, 120), (40, 180, 255), (255, 170, 40), (210, 80, 255)]
-        for idx, d in enumerate(detections[: self.max_detections]):
+        # The dial is a heading indicator, so keep it visually unambiguous:
+        # show only the highest-confidence detection. Full results remain
+        # available on /insta360/yolo/azimuths and /insta360/yolo/debug_image.
+        for idx, d in enumerate(detections[:1]):
             rad = math.radians(d.azimuth_deg - 90.0)
             color = colors[idx % len(colors)]
             end = (int(center[0] + math.cos(rad) * radius), int(center[1] + math.sin(rad) * radius))
@@ -591,6 +690,11 @@ class YoloAzimuthNode(Node):
                     p1 = (int(x1 * sx), int(y1 * sy))
                     p2 = (int(x2 * sx), int(y2 * sy))
                     color = (50, 220, 120)
+                    if det.corners is not None:
+                        pts = np.array([[int(px * sx), int(py * sy)] for px, py in det.corners], dtype=np.int32)
+                        cv2.polylines(tile, [pts], True, (0, 255, 255), 2, cv2.LINE_AA)
+                        for pt in pts:
+                            cv2.circle(tile, tuple(pt), 3, (0, 0, 255), -1, cv2.LINE_AA)
                     cv2.rectangle(tile, p1, p2, color, 2, cv2.LINE_AA)
                     label = f"{det.label} {det.confidence:.2f} {det.azimuth_deg:.0f}deg"
                     y = max(p1[1] - 8, 20)

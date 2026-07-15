@@ -6,8 +6,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORKSPACE_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 INSTALL_DEPS=false
 BUILD_ONLY=false
-INSTALL_LAUNCH_SCRIPT=true
-LAUNCH_TARGET="${HOME}/Desktop/launch.sh"
+INSTALL_LAUNCH_SCRIPTS=true
+RECORD_TARGET="${HOME}/Desktop/record_stream.sh"
+REALTIME_TARGET="${HOME}/Desktop/realtime_stream.sh"
 
 usage() {
     cat <<EOF
@@ -17,14 +18,14 @@ Usage:
 Options:
   --install-deps           Install apt dependencies with sudo apt.
   --build-only             Only build the ROS 2 workspace.
-  --no-desktop-script      Do not install ~/Desktop/launch.sh.
-  --launch-target PATH     Install run script to PATH. Default: ~/Desktop/launch.sh
+  --no-desktop-script      Do not install the two Desktop run programs.
   -h, --help               Show this help.
 
 Fresh Orin NX:
   cd ~/Desktop/Insta360Playground
   ./scripts/deploy_orin_nx.sh --install-deps
-  ~/Desktop/launch.sh
+  ~/Desktop/record_stream.sh
+  ~/Desktop/realtime_stream.sh
 EOF
 }
 
@@ -35,14 +36,10 @@ while [ "$#" -gt 0 ]; do
             ;;
         --build-only)
             BUILD_ONLY=true
-            INSTALL_LAUNCH_SCRIPT=false
+            INSTALL_LAUNCH_SCRIPTS=false
             ;;
         --no-desktop-script)
-            INSTALL_LAUNCH_SCRIPT=false
-            ;;
-        --launch-target)
-            shift
-            LAUNCH_TARGET="${1:?missing launch target path}"
+            INSTALL_LAUNCH_SCRIPTS=false
             ;;
         -h|--help)
             usage
@@ -97,15 +94,33 @@ if [ "${INSTALL_DEPS}" = true ]; then
         python3-rosdep \
         ffmpeg \
         libavcodec-dev \
+        libavformat-dev \
         libavutil-dev \
         libswscale-dev \
         libopencv-dev \
+        libgstreamer1.0-dev \
+        libgstreamer-plugins-base1.0-dev \
+        gstreamer1.0-tools \
+        gstreamer1.0-plugins-bad \
+        geographiclib-tools \
+        python3-yaml \
         ros-humble-cv-bridge \
         ros-humble-mavros \
         ros-humble-mavros-extras \
         ros-humble-rosbag2-storage-mcap \
         ros-humble-apriltag-ros \
         ros-humble-apriltag-msgs
+
+    GEOGRAPHICLIB_INSTALLER="/opt/ros/humble/lib/mavros/install_geographiclib_datasets.sh"
+    if [ -x "${GEOGRAPHICLIB_INSTALLER}" ]; then
+        log "Installing MAVROS GeographicLib datasets..."
+        sudo "${GEOGRAPHICLIB_INSTALLER}"
+    fi
+    if [ ! -f /usr/share/GeographicLib/geoids/egm96-5.pgm ] && \
+       [ ! -f /usr/local/share/GeographicLib/geoids/egm96-5.pgm ]; then
+        echo "缺少 MAVROS 必需的 GeographicLib egm96-5 数据集。"
+        exit 1
+    fi
 
     if command -v rosdep >/dev/null 2>&1; then
         if [ ! -d /etc/ros/rosdep/sources.list.d ]; then
@@ -134,18 +149,19 @@ cd "${WORKSPACE_DIR}"
 set +u
 source /opt/ros/humble/setup.bash
 set -u
-colcon build --packages-select insta360_ros_driver insta360_virtual_cameras insta360_calibration insta360_apriltag_pose insta360_yolo_azimuth
+colcon build --packages-select insta360_ros_driver insta360_virtual_cameras insta360_apriltag_pose insta360_yolo_azimuth
 
 if [ "${BUILD_ONLY}" = true ]; then
     log "Build-only mode completed."
     exit 0
 fi
 
-if [ "${INSTALL_LAUNCH_SCRIPT}" = true ]; then
-    log "Installing run script to ${LAUNCH_TARGET}"
-    mkdir -p "$(dirname "${LAUNCH_TARGET}")"
-    cp "${WORKSPACE_DIR}/scripts/run_4k_stream.sh" "${LAUNCH_TARGET}"
-    chmod +x "${LAUNCH_TARGET}"
+if [ "${INSTALL_LAUNCH_SCRIPTS}" = true ]; then
+    log "Installing record and realtime programs to Desktop"
+    mkdir -p "$(dirname "${RECORD_TARGET}")"
+    cp "${WORKSPACE_DIR}/scripts/record_stream.sh" "${RECORD_TARGET}"
+    cp "${WORKSPACE_DIR}/scripts/realtime_stream.sh" "${REALTIME_TARGET}"
+    chmod +x "${RECORD_TARGET}" "${REALTIME_TARGET}"
 fi
 
 log "Checking ROS package..."
@@ -154,11 +170,11 @@ source "${WORKSPACE_DIR}/install/setup.bash"
 set -u
 ros2 pkg prefix insta360_ros_driver >/dev/null
 ros2 pkg prefix insta360_virtual_cameras >/dev/null
-ros2 pkg prefix insta360_calibration >/dev/null
 ros2 pkg prefix insta360_apriltag_pose >/dev/null
 ros2 pkg prefix insta360_yolo_azimuth >/dev/null
 
 log "Deployment completed."
 echo
 echo "Run:"
-echo "  ${LAUNCH_TARGET}"
+echo "  ${RECORD_TARGET}"
+echo "  ${REALTIME_TARGET}"

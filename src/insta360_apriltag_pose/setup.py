@@ -10,14 +10,13 @@ setup(
         ("share/ament_index/resource_index/packages", [f"resource/{package_name}"]),
         (f"share/{package_name}", ["package.xml"]),
         (f"share/{package_name}/config", [
-            "config/tags.yaml",
+            "config/apriltag_pose.yaml",
             "config/virtual_camera_frames.yaml",
         ]),
         (f"share/{package_name}/launch", [
             "launch/six_camera_apriltag.launch.py",
             "launch/six_camera_apriltag.launch.xml",
         ]),
-        (f"share/{package_name}/docs", ["docs/apriltag_pose.md"]),
     ],
     install_requires=["setuptools", "PyYAML"],
     zip_safe=True,

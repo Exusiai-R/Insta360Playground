@@ -1,42 +1,8 @@
 <?xml version="1.0"?>
 <launch>
     <arg name="config" default="$(find-pkg-share insta360_virtual_cameras)/config/virtual_cameras.yaml"/>
-    <arg name="output_width" default="960"/>
-    <arg name="output_height" default="960"/>
-    <arg name="max_output_fps" default="0.0"/>
-    <arg name="interpolation" default="linear"/>
-    <arg name="use_cuda_remap" default="true"/>
-    <arg name="crop_size" default="0"/>
-    <arg name="fisheye_radius_scale" default="1.0"/>
-    <arg name="seam_blend_deg" default="0.0"/>
-    <arg name="seam_z_offset" default="0.0"/>
-    <arg name="back_translation_z_offset" default="0.0"/>
-    <arg name="exposure_balance" default="true"/>
-    <arg name="exposure_balance_alpha" default="0.05"/>
-    <arg name="exposure_balance_max_gain" default="1.35"/>
-    <arg name="exposure_balance_lock_after_frames" default="45"/>
-    <arg name="tuner" default="false"/>
-    <arg name="tuner_host" default="0.0.0.0"/>
-    <arg name="tuner_port" default="8765"/>
-
-    <node pkg="insta360_virtual_cameras" exec="virtual_cameras" name="virtual_cameras" output="screen">
-        <param from="$(var config)"/>
-        <param name="output_width" value="$(var output_width)"/>
-        <param name="output_height" value="$(var output_height)"/>
-        <param name="max_output_fps" value="$(var max_output_fps)"/>
-        <param name="interpolation" value="$(var interpolation)"/>
-        <param name="use_cuda_remap" value="$(var use_cuda_remap)"/>
-        <param name="crop_size" value="$(var crop_size)"/>
-        <param name="fisheye_radius_scale" value="$(var fisheye_radius_scale)"/>
-        <param name="seam_blend_deg" value="$(var seam_blend_deg)"/>
-        <param name="seam_z_offset" value="$(var seam_z_offset)"/>
-        <param name="back_translation_z_offset" value="$(var back_translation_z_offset)"/>
-        <param name="exposure_balance" value="$(var exposure_balance)"/>
-        <param name="exposure_balance_alpha" value="$(var exposure_balance_alpha)"/>
-        <param name="exposure_balance_max_gain" value="$(var exposure_balance_max_gain)"/>
-        <param name="exposure_balance_lock_after_frames" value="$(var exposure_balance_lock_after_frames)"/>
-    </node>
-
-    <node if="$(var tuner)" pkg="insta360_virtual_cameras" exec="virtual_camera_tuner.py" name="virtual_camera_tuner" output="screen"
-          args="--host $(var tuner_host) --port $(var tuner_port) --target-node /virtual_cameras"/>
+    <!-- 兼容入口：除 config 路径外不接受参数覆盖。 -->
+    <include file="$(find-pkg-share insta360_virtual_cameras)/launch/virtual_cameras.launch.py">
+        <arg name="config" value="$(var config)"/>
+    </include>
 </launch>

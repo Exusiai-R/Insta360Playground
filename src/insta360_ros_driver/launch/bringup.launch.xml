@@ -1,80 +1,8 @@
 <?xml version="1.0"?>
 <launch>
-    <arg name="equirectangular" default="false"/>
-    <arg name="equirectangular_config" default="$(find-pkg-share insta360_ros_driver)/config/equirectangular.yaml"/>
-    <arg name="stream_mode" default="camera_sdk_live"/>
-    <arg name="video_resolution" default="RES_2560_1280P30"/>
-    <arg name="video_bitrate_mbps" default="12.0"/>
-    <arg name="sdk_live_capture_bitrate_mbps" default="0.0"/>
-    <arg name="lrv_video_resolution" default="RES_1440_720P30"/>
-    <arg name="lrv_video_bitrate_mbps" default="1.0"/>
-    <arg name="using_lrv" default="false"/>
-    <arg name="enable_audio" default="false"/>
-    <arg name="enable_gyro" default="true"/>
-    <arg name="video_stream_index" default="0"/>
-    <arg name="camera_service_port" default="18080"/>
-    <arg name="wait_for_video_subscribers" default="true"/>
-    <arg name="wait_for_video_subscribers_timeout_sec" default="8.0"/>
-    <arg name="camera_white_balance" default=""/>
-    <arg name="camera_exposure_mode" default=""/>
-    <arg name="camera_iso" default="0"/>
-    <arg name="camera_shutter_speed" default="0.0"/>
-    <arg name="camera_ev_bias" default="0"/>
-    <arg name="camera_video_iso_top_limit" default="0"/>
-    <arg name="decoder_name" default="h264_v4l2m2m"/>
-    <arg name="use_gstreamer_decoder" default="true"/>
-    <arg name="gstreamer_pipeline" default=""/>
-    <arg name="decoder_swap_red_blue" default="false"/>
-    <arg name="decoder_threads" default="2"/>
-    <arg name="decoder_output_width" default="640"/>
-    <arg name="decoder_output_height" default="320"/>
-    <arg name="decoder_expected_stream_width" default="2560"/>
-    <arg name="decoder_expected_stream_height" default="1280"/>
-    <arg name="decoder_compressed_queue_size" default="30"/>
-    <arg name="decoder_max_queue_size" default="1"/>
-    <arg name="decode_preview" default="false"/>
-
-    <node pkg="insta360_ros_driver" exec="insta360_ros_driver" name="insta360_ros_driver" output="log">
-        <param name="stream_mode" value="$(var stream_mode)"/>
-        <param name="video_resolution" value="$(var video_resolution)"/>
-        <param name="video_bitrate_mbps" value="$(var video_bitrate_mbps)"/>
-        <param name="sdk_live_capture_bitrate_mbps" value="$(var sdk_live_capture_bitrate_mbps)"/>
-        <param name="lrv_video_resolution" value="$(var lrv_video_resolution)"/>
-        <param name="lrv_video_bitrate_mbps" value="$(var lrv_video_bitrate_mbps)"/>
-        <param name="using_lrv" value="$(var using_lrv)"/>
-        <param name="enable_audio" value="$(var enable_audio)"/>
-        <param name="enable_gyro" value="$(var enable_gyro)"/>
-        <param name="video_stream_index" value="$(var video_stream_index)"/>
-        <param name="camera_service_port" value="$(var camera_service_port)"/>
-        <param name="wait_for_video_subscribers" value="$(var wait_for_video_subscribers)"/>
-        <param name="wait_for_video_subscribers_timeout_sec" value="$(var wait_for_video_subscribers_timeout_sec)"/>
-        <param name="camera_white_balance" value="$(var camera_white_balance)"/>
-        <param name="camera_exposure_mode" value="$(var camera_exposure_mode)"/>
-        <param name="camera_iso" value="$(var camera_iso)"/>
-        <param name="camera_shutter_speed" value="$(var camera_shutter_speed)"/>
-        <param name="camera_ev_bias" value="$(var camera_ev_bias)"/>
-        <param name="camera_video_iso_top_limit" value="$(var camera_video_iso_top_limit)"/>
-    </node>
-
-    <node if="$(var decode_preview)" pkg="insta360_ros_driver" exec="decoder" name="image_decoder" output="log">
-        <param name="compressed_topic" value="/dual_fisheye/image/compressed"/>
-        <param name="uncompressed_topic" value="/dual_fisheye/image"/>
-        <param name="skip_frame" value="0"/>
-        <param name="i_frame_only" value="false"/> 
-        <param name="decoder_name" value="$(var decoder_name)"/>
-        <param name="use_gstreamer_decoder" value="$(var use_gstreamer_decoder)"/>
-        <param name="gstreamer_pipeline" value="$(var gstreamer_pipeline)"/>
-        <param name="swap_red_blue" value="$(var decoder_swap_red_blue)"/>
-        <param name="decoder_threads" value="$(var decoder_threads)"/>
-        <param name="output_width" value="$(var decoder_output_width)"/>
-        <param name="output_height" value="$(var decoder_output_height)"/>
-        <param name="expected_stream_width" value="$(var decoder_expected_stream_width)"/>
-        <param name="expected_stream_height" value="$(var decoder_expected_stream_height)"/>
-        <param name="compressed_queue_size" value="$(var decoder_compressed_queue_size)"/>
-        <param name="max_queue_size" value="$(var decoder_max_queue_size)"/>
-    </node>
-
-    <node if="$(var equirectangular)" pkg="insta360_ros_driver" exec="equirectangular_cpp" name="equirectangular_node" output="screen">
-        <param from="$(var equirectangular_config)" />
-    </node>
+    <!-- 兼容入口：所有可调参数均从 YAML 读取。 -->
+    <arg name="config" default="$(find-pkg-share insta360_ros_driver)/config/bringup.yaml"/>
+    <include file="$(find-pkg-share insta360_ros_driver)/launch/bringup.launch.py">
+        <arg name="config" value="$(var config)"/>
+    </include>
 </launch>

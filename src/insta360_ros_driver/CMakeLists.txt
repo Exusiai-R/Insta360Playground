@@ -37,8 +37,15 @@ link_directories(
 )
 
 install(
-  DIRECTORY config launch lib
+  DIRECTORY config launch
   DESTINATION share/${PROJECT_NAME}
+)
+
+# Install the proprietary SDK runtime into the ROS prefix lib directory so
+# sourcing install/setup.bash makes it discoverable by the dynamic loader.
+install(
+  FILES lib/libCameraSDK.so
+  DESTINATION lib
 )
 
 add_executable(${PROJECT_NAME} src/main.cpp)
@@ -50,6 +57,11 @@ ament_target_dependencies(${PROJECT_NAME}
 
 target_link_libraries(${PROJECT_NAME}
   CameraSDK
+)
+
+set_target_properties(${PROJECT_NAME} PROPERTIES
+  BUILD_RPATH "${PROJECT_SOURCE_DIR}/lib"
+  INSTALL_RPATH "$ORIGIN/.."
 )
 
 install(TARGETS ${PROJECT_NAME}

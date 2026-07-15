@@ -1,40 +1,7 @@
 <?xml version="1.0"?>
 <launch>
-    <arg name="tags_config" default="$(find-pkg-share insta360_apriltag_pose)/config/tags.yaml"/>
-    <arg name="frames_config" default="$(find-pkg-share insta360_apriltag_pose)/config/virtual_camera_frames.yaml"/>
-    <arg name="output_namespace" default="/virtual_camera"/>
-    <arg name="camera_names" default="front,right,back,left,up,down"/>
-    <arg name="tag_family" default=""/>
-    <arg name="tag_size" default=""/>
-    <arg name="rig_frame" default="insta360_virtual_rig"/>
-    <arg name="dedup_window_ms" default="50.0"/>
-    <arg name="publish_tf" default="true"/>
-    <arg name="image_width" default="960.0"/>
-    <arg name="image_height" default="960.0"/>
-    <arg name="preview" default="true"/>
-    <arg name="preview_topic" default="/insta360/tags/preview"/>
-    <arg name="preview_rate" default="10.0"/>
-    <arg name="preview_tile_width" default="480"/>
-    <arg name="preview_tile_height" default="360"/>
-    <arg name="preview_show_window" default="false"/>
-
+    <arg name="config" default="$(find-pkg-share insta360_apriltag_pose)/config/apriltag_pose.yaml"/>
     <include file="$(find-pkg-share insta360_apriltag_pose)/launch/six_camera_apriltag.launch.py">
-        <arg name="tags_config" value="$(var tags_config)"/>
-        <arg name="frames_config" value="$(var frames_config)"/>
-        <arg name="output_namespace" value="$(var output_namespace)"/>
-        <arg name="camera_names" value="$(var camera_names)"/>
-        <arg name="tag_family" value="$(var tag_family)"/>
-        <arg name="tag_size" value="$(var tag_size)"/>
-        <arg name="rig_frame" value="$(var rig_frame)"/>
-        <arg name="dedup_window_ms" value="$(var dedup_window_ms)"/>
-        <arg name="publish_tf" value="$(var publish_tf)"/>
-        <arg name="image_width" value="$(var image_width)"/>
-        <arg name="image_height" value="$(var image_height)"/>
-        <arg name="preview" value="$(var preview)"/>
-        <arg name="preview_topic" value="$(var preview_topic)"/>
-        <arg name="preview_rate" value="$(var preview_rate)"/>
-        <arg name="preview_tile_width" value="$(var preview_tile_width)"/>
-        <arg name="preview_tile_height" value="$(var preview_tile_height)"/>
-        <arg name="preview_show_window" value="$(var preview_show_window)"/>
+        <arg name="config" value="$(var config)"/>
     </include>
 </launch>

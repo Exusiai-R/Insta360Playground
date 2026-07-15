@@ -16,6 +16,10 @@
   <exec_depend>rclpy</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
   <exec_depend>python3-opencv</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
   <build_export_depend>rclcpp</build_export_depend>
   <build_export_depend>cv_bridge</build_export_depend>
   <build_export_depend>sensor_msgs</build_export_depend>
