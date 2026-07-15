@@ -1,0 +1,48 @@
+yolo_azimuth:
+  ros__parameters:
+    # ONNX 原始模型路径；仅在允许自动构建 engine 时读取。
+    onnx_path: ~/Desktop/Insta360Playground/TRT/yolov5.onnx
+    # TensorRT engine/cache 路径；实时启动优先直接加载此文件。
+    engine_path: ~/Desktop/Insta360Playground/TRT/yolov5.cache
+    # engine 不存在时是否尝试从 ONNX 构建；现场运行建议 false。
+    build_engine_if_missing: false
+    # 模型方形输入边长，单位像素。
+    input_size: 640
+    # 置信度阈值，低于该值的候选框被丢弃。
+    confidence_threshold: 0.60
+    # 非极大值抑制的 IoU 阈值。
+    nms_threshold: 0.45
+    # 所有镜头合并后最多保留的检测数量。
+    max_detections: 8
+    # 检测框占整幅图的最小面积比例。
+    min_box_area_ratio: 0.001
+    # 检测框占整幅图的最大面积比例。
+    max_box_area_ratio: 0.70
+    # 是否在首次推理时打印原始输出布局，便于确认模型格式。
+    log_raw_output_once: true
+    # 类别名称；空数组时直接使用数字 class_id。
+    class_names: []
+    # 参与水平目标检测的虚拟镜头。
+    camera_names: [front, right, back, left]
+    # 每个镜头中心对应的全局方位角，单位度。
+    camera_yaws_deg: [0.0, 90.0, 180.0, 270.0]
+    # 每个镜头用于方位角换算的水平视场角，单位度。
+    camera_fovs_deg: [110.0, 110.0, 110.0, 110.0]
+    # 输入图像命名空间，最终订阅 <namespace>/<camera>/image。
+    image_namespace: /virtual_camera
+    # JSON 方位角检测结果输出话题。
+    azimuth_topic: /insta360/yolo/azimuths
+    # 最高置信目标的方向表盘图话题。
+    dial_topic: /insta360/yolo/dial_image
+    # 四路检测框拼图话题。
+    debug_image_topic: /insta360/yolo/debug_image
+    # 表盘图边长，单位像素。
+    dial_size: 640
+    # 表盘和调试拼图发布频率，单位 Hz。
+    dial_rate: 5.0
+    # 调试拼图总宽度，单位像素。
+    debug_image_width: 960
+    # 每次推理后跳过的输入帧数；0 表示每帧推理。
+    inference_skip: 0
+    # 是否在调试拼图上绘制检测框和四角点。
+    draw_debug_boxes: true

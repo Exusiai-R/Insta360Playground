@@ -1,0 +1,11 @@
+# 虚拟相机独立配置。
+# 这里只开放 C1/C2/C3；镜头模型、官方 SDK 几何和四路朝向使用程序默认值。
+virtual_cameras:
+  ros__parameters:
+    # C1：每路 pinhole 图像尺寸，单位像素。
+    output_width: 320
+    output_height: 320
+    # C2：最高输出帧率；0 表示不限频。
+    max_output_fps: 5.0
+    # C3：四路虚拟镜头的水平视场角，单位度。
+    fov_deg: 110.0

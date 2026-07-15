@@ -1,0 +1,10 @@
+# 专用工具配置：读取当前机身的 CameraSDK 出厂 offset。
+# 启动后复制 CAMERA_OFFSET[0/1/2]，然后按 Ctrl-C 退出。
+launch:
+  camera_output: screen
+
+insta360_ros_driver:
+  ros__parameters:
+    enable_gyro: false                 # 提取几何参数时不需要 IMU。
+    wait_for_video_subscribers: false # 本工具不启动解码器。
+    dump_camera_offset: true           # 打印 SDK 原始 offset 字符串。

@@ -1,0 +1,21 @@
+# 实时视觉程序配置：由 scripts/realtime_stream.sh 读取。
+# 程序固定启动相机解码、虚拟相机、YOLO 和 AprilTag，不录制 rosbag。
+
+launch:
+  # 实时视觉必须启动解码器；bringup 会直接读取本 YAML。
+  decode_preview: true
+
+# 只保留日常可能修改的相机参数，其余参数使用节点默认值。
+insta360_ros_driver:
+  ros__parameters:
+    # CameraSDK 分辨率枚举；默认 2560x1280@30。
+    video_resolution: RES_2560_1280P30
+    # H.264 主码流码率，单位 Mbps。
+    video_bitrate_mbps: 12.0
+    # 是否发布相机原始 IMU，默认开启。
+    enable_gyro: true
+
+image_decoder:
+  ros__parameters:
+    # Jetson 上默认使用 GStreamer 硬件解码。
+    use_gstreamer_decoder: true

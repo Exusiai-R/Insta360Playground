@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<launch>
+    <!-- 兼容入口：所有可调参数均从 YAML 读取。 -->
+    <arg name="config" default="$(find-pkg-share insta360_ros_driver)/config/bringup.yaml"/>
+    <include file="$(find-pkg-share insta360_ros_driver)/launch/bringup.launch.py">
+        <arg name="config" value="$(var config)"/>
+    </include>
+</launch>

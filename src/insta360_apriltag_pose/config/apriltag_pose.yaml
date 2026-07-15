@@ -1,0 +1,64 @@
+# AprilTag 独立配置，与默认四路 320x320 虚拟相机匹配。
+# detector、融合器和预览器均由本文件统一配置，不再通过 launch 参数逐项覆盖。
+
+pipeline:
+  # 输入虚拟相机话题前缀：<namespace>/<camera>/image。
+  output_namespace: /virtual_camera
+  # 要启动检测器的虚拟镜头名称；必须与虚拟相机 YAML 一致。
+  camera_names: [front, right, back, left]
+  # 相对路径按本包 config 目录解析，也可以填写绝对路径。
+  frames_config: virtual_camera_frames.yaml
+  # 是否启动 3x2 检测预览拼图。
+  preview_enable: true
+
+apriltag:
+  ros__parameters:
+    # apriltag_ros family 名；不要加 tag 前缀。
+    family: 36h11
+    # 标签黑色外边长，单位米，必须按打印后的实物填写。
+    size: 0.162
+    # 允许的最大纠错位数；0 最严格。
+    max_hamming: 0
+    # 图像传输方式；虚拟相机发布原始 Image，因此使用 raw。
+    image_transport: raw
+    # 留空使用 apriltag_ros 默认位姿算法。
+    pose_estimation_method: ""
+    detector:
+      threads: 1      # 每个虚拟镜头检测器的线程数。
+      decimate: 2.0   # 输入降采样倍率；越大越快但远距离能力下降。
+      blur: 0.0       # 高斯模糊 sigma；0 表示关闭。
+      refine: true    # 是否细化标签边缘位置。
+      sharpening: 0.25 # 解码前锐化强度。
+      debug: false    # 是否输出 apriltag_ros 调试信息。
+
+tag_pose_fuser:
+  ros__parameters:
+    # 融合检测数组输出话题。
+    output_topic: /insta360/tags/detections
+    # 四镜头统一输出坐标系。
+    rig_frame: insta360_virtual_rig
+    # 同一标签跨镜头去重的时间窗口，单位毫秒。
+    dedup_window_ms: 50.0
+    # 是否发布 rig_frame -> tag_<id> TF。
+    publish_tf: true
+    # 虚拟相机图像宽度，用于选择最靠近画面中心的重复检测。
+    image_width: 320.0
+    # 虚拟相机图像高度。
+    image_height: 320.0
+    # 只接受这些 ID；空数组表示接受全部标签。
+    tag_ids: []
+
+tag_preview_node:
+  ros__parameters:
+    # 预览拼图输出话题。
+    output_topic: /insta360/tags/preview
+    # 预览发布频率，单位 Hz。
+    preview_rate: 3.0
+    # 拼图中每个虚拟镜头格子的宽度。
+    tile_width: 320
+    # 每格高度。
+    tile_height: 240
+    # 是否额外打开 OpenCV 本地窗口；无桌面环境必须为 false。
+    show_window: false
+    # 超过该时间的检测不再画到预览中，单位秒。
+    max_detection_age_sec: 0.5

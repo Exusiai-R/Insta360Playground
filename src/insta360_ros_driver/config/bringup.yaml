@@ -1,0 +1,10 @@
+# 单独启动相机时使用的最小配置；两个完整程序使用 config/ 下各自的 YAML。
+insta360_ros_driver:
+  ros__parameters:
+    video_resolution: RES_2560_1280P30 # B1：视频分辨率与帧率。
+    video_bitrate_mbps: 12.0           # B2：H.264 码率，Mbps。
+    enable_gyro: true                  # B3：默认发布相机 IMU。
+
+image_decoder:
+  ros__parameters:
+    use_gstreamer_decoder: true        # B10：默认启用 Jetson 硬解。

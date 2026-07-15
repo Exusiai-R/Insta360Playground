@@ -1,0 +1,31 @@
+frames:
+  # 所有 Tag TF 和融合结果使用的统一坐标系。
+  rig_frame: insta360_virtual_rig
+  cameras:
+    front:
+      # 与虚拟相机 CameraInfo.header.frame_id 一致。
+      frame_id: virtual_camera_front
+      # 虚拟镜头光心相对 rig 的平移，单位米。
+      translation: [0.0, 0.0, 0.0]
+      # 虚拟镜头到 rig 的固定 RPY，单位度。
+      rotation_rpy_deg: [0.0, 0.0, 0.0]
+    right:
+      frame_id: virtual_camera_right # 右视角 frame_id。
+      translation: [0.0, 0.0, 0.0] # 相对 rig 平移，米。
+      rotation_rpy_deg: [0.0, -90.0, 0.0] # 相对 rig RPY，度。
+    back:
+      frame_id: virtual_camera_back # 后视角 frame_id。
+      translation: [0.0, 0.0, 0.0] # 相对 rig 平移，米。
+      rotation_rpy_deg: [0.0, 180.0, 0.0] # 相对 rig RPY，度。
+    left:
+      frame_id: virtual_camera_left # 左视角 frame_id。
+      translation: [0.0, 0.0, 0.0] # 相对 rig 平移，米。
+      rotation_rpy_deg: [0.0, 90.0, 0.0] # 相对 rig RPY，度。
+    up:
+      frame_id: virtual_camera_up # 上视角 frame_id。
+      translation: [0.0, 0.0, 0.0] # 相对 rig 平移，米。
+      rotation_rpy_deg: [-90.0, 0.0, 0.0] # 相对 rig RPY，度。
+    down:
+      frame_id: virtual_camera_down # 下视角 frame_id。
+      translation: [0.0, 0.0, 0.0] # 相对 rig 平移，米。
+      rotation_rpy_deg: [90.0, 0.0, 0.0] # 相对 rig RPY，度。

@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<launch>
+    <arg name="config" default="$(find-pkg-share insta360_apriltag_pose)/config/apriltag_pose.yaml"/>
+    <include file="$(find-pkg-share insta360_apriltag_pose)/launch/six_camera_apriltag.launch.py">
+        <arg name="config" value="$(var config)"/>
+    </include>
+</launch>
