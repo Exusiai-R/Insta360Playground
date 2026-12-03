@@ -1,6 +1,6 @@
-[English](./README.md)
-
 # Insta360 Playground
+
+[English](README.en.md)
 
 Insta360 Playground 在 NVIDIA Jetson Orin NX 上运行，通过官方 CameraSDK
 采集双鱼眼 H.264 视频和 IMU 数据。项目使用 ROS 2 Humble，提供两个运行入口：
@@ -34,6 +34,10 @@ CameraSDK offset；虚拟相机使用经过逆向验证的 SDK V2 polynomial 模
 - 通过 MAVROS 接入飞控数据；
 - 将 H.264、相机 IMU 和飞控数据保存为 MCAP rosbag；
 - 从官方 CameraSDK 提取当前机身 offset，并部署新相机几何参数。
+
+## 系统架构
+
+![相机采集、录制与感知流程](docs/architecture.svg)
 
 ## 环境要求
 
