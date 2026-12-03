@@ -22,7 +22,12 @@ The default configuration uses an Insta360 X5, NVIDIA Jetson Orin NX, Ubuntu
 
 ## Architecture
 
-```mermaid
+![System architecture](docs/architecture.svg)
+
+<details>
+<summary>Mermaid source</summary>
+
+```text
 flowchart TD
     Camera["Insta360 camera"] --> Driver["CameraSDK driver"]
     Driver --> Video["H.264 decoder"]
@@ -32,6 +37,8 @@ flowchart TD
     Driver --> Bag["MCAP recording"]
     FCU["Flight controller via MAVROS"] --> Bag
 ```
+
+</details>
 
 | Workflow | Starts | Entry point |
 | --- | --- | --- |
