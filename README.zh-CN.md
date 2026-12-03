@@ -13,6 +13,16 @@ Insta360 Playground 在 NVIDIA Jetson Orin NX 上运行，通过官方 CameraSDK
 CameraSDK offset；虚拟相机使用经过逆向验证的 SDK V2 polynomial 模型，
 无需独立标定库。
 
+## 实机演示
+
+![轮式测试平台。全景相机安装在照片中车体的右侧。](docs/camera-platform.webp)
+
+轮式测试平台。全景相机安装在照片中车体的右侧。
+
+![方位角演示。笔记本屏幕上的绿色指针显示手持数字标记的估计方向。](docs/bearing-demo.webp)
+
+方位角演示。笔记本屏幕上的绿色指针显示手持数字标记的估计方向。
+
 ## 功能
 
 - CameraSDK `VIDEO_LIVEVIEW` H.264 采流；

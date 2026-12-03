@@ -10,6 +10,16 @@ saves camera and flight-controller topics to MCAP.
 The default configuration uses an Insta360 X5, NVIDIA Jetson Orin NX, Ubuntu
 22.04 and ROS 2 Humble. Other cameras require hardware validation.
 
+## Hardware demonstration
+
+![Wheeled test platform. The panoramic camera is mounted on the right side of the robot as pictured.](docs/camera-platform.webp)
+
+Wheeled test platform. The panoramic camera is mounted on the right side of the robot as pictured.
+
+![Bearing display during a bench test. The green line on the laptop shows the estimated direction of the numbered marker.](docs/bearing-demo.webp)
+
+Bearing display during a bench test. The green line on the laptop shows the estimated direction of the numbered marker.
+
 ## Components
 
 | Component | Function |
